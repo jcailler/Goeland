@@ -194,27 +194,36 @@ func findComplementaryLiteral(f AST.Form, form_list Lib.List[AST.Form], sub Unif
 	// 	Glob.PrintInfo("findComplementaryLiteral", fmt.Sprintf("\t%v", form.ToString()))
 	// }
 
+	// Rocq's formula_contradiction tests membership before applying the substitution, so both literals are given as they sit in the branch.
+	branchVersion := func(target AST.Form) (AST.Form, bool) {
+		for i, candidate := range new_form_list.GetSlice() {
+			if candidate.Equals(target) {
+				return form_list.At(i), true
+			}
+		}
+		return nil, false
+	}
+
 	switch f_t := new_f.(type) {
 		case AST.Pred:
 			other_form = AST.MakerNot(f_t)
-			for index_other_f, f_candidate := range new_form_list.GetSlice() {
-				if f_candidate.Equals(other_form) {
-					other_form = form_list.At(index_other_f)
-					return f, other_form
-				}
-		}
 		case AST.Not:
 			other_form = f_t.GetForm()
-			for index_other_f, f_candidate := range new_form_list.GetSlice() {
-				if f_candidate.Equals(other_form) {
-					other_form = form_list.At(index_other_f)
-					return f, other_form
-				}
-		}
+		default:
+			Glob.Anomaly("findComplementaryLiteral", "Closure on a non-literal")
+			return f, other_form
 	}
 
-	Glob.Anomaly("findComplementaryLiteral", "Complementary literal not found")
-	return f, other_form
+	comp, found_comp := branchVersion(other_form)
+	if !found_comp {
+		Glob.Anomaly("findComplementaryLiteral", "Complementary literal not found")
+		return f, other_form
+	}
+	// F itself must be in the branch too, in the branch's own wording.
+	if self, found_self := branchVersion(new_f); found_self {
+		return self, comp
+	}
+	return f, comp
 }
 
 func isLit(f AST.Form) bool {
