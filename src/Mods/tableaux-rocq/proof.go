@@ -52,6 +52,27 @@ import (
 
 var dummy_FV = AST.MakerMeta("Goeland_I", -1, AST.TIndividual())
 
+// The delta rule of a vacuous quantifier takes any fresh Skolem symbol, since its variable occurs nowhere.
+var vacuousSkolemCount = 0
+
+func freshVacuousSkolem() AST.Term {
+	vacuousSkolemCount++
+	return AST.MakerFun(
+		AST.MakerId(fmt.Sprintf("skolem@vacuous@%d", vacuousSkolemCount)),
+		Lib.NewList[AST.Ty](),
+		Lib.NewList[AST.Term](),
+	)
+}
+
+// getGeneratedSkolem is getRealGeneratedTerm for the delta rules, whose placeholder has to be a function symbol, not the metavariable dummy_FV.
+func getGeneratedSkolem(s Search.IProof) AST.Term {
+	term := getRealGeneratedTerm(s)
+	if term == nil || term.Equals(dummy_FV) {
+		return freshVacuousSkolem()
+	}
+	return term
+}
+
 /************ Axiom and Conjecture ************/
 // Processes the formula that was proven by Goéland.
 func processMainFormula(form AST.Form) (Lib.List[AST.Form], AST.Form) {
@@ -550,7 +571,7 @@ func makeProofAux(s Search.IProof, sub Unif.Substitutions, form_list Lib.List[AS
 	case Search.RuleNotAll: 
 		rule_name := "DeltaNegAll"
 		current_form_TR := FormToTR(s.AppliedOn().(AST.Not).GetForm())
-		generated_term := TermToTR(getRealGeneratedTerm(s))
+		generated_term := TermToTR(getGeneratedSkolem(s))
 		
 		f := s.ResultFormulas().At(0).At(0)
 		l1 = AppendIfLit(l1, f)
@@ -563,7 +584,7 @@ func makeProofAux(s Search.IProof, sub Unif.Substitutions, form_list Lib.List[AS
 	case Search.RuleEx: 
 		rule_name := "DeltaEx"
 		current_form_TR := FormToTR(s.AppliedOn())
-		generated_term := TermToTR(getRealGeneratedTerm(s))
+		generated_term := TermToTR(getGeneratedSkolem(s))
 		
 		f := s.ResultFormulas().At(0).At(0)
 		l1 = AppendIfLit(l1, f)
