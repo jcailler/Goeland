@@ -223,8 +223,7 @@ func getRealGeneratedTerm(s Search.IProof) AST.Term {
 				case Lib.Right[AST.Ty, AST.Term]:
 					real_generated_term = generated_term_t2.Val
 				}
-		case Lib.None[AST.Term]:
-			// Glob.Anomaly("getRealGeneratedTerm", "Generated term not found")
+		case Lib.None[Lib.Either[AST.Ty, AST.Term]]:
 			return dummy_FV
 	}
 	return real_generated_term
