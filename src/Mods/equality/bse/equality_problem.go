@@ -148,8 +148,8 @@ func makeEQMapFromEqualities(eq Equalities) map[string]Lib.List[AST.Term] {
 	map_res := make(map[string]Lib.List[AST.Term])
 
 	for _, e := range eq {
-		key1 := e.GetT1().ToString()
-		key2 := e.GetT2().ToString()
+		key1 := equalityKey(e.GetT1())
+		key2 := equalityKey(e.GetT2())
 
 		if _, found := map_res[key1]; !found {
 			map_res[key1] = Lib.NewList[AST.Term]()
@@ -170,4 +170,23 @@ func makeEQMapFromEqualities(eq Equalities) map[string]Lib.List[AST.Term] {
 	}
 
 	return map_res
+}
+
+/* equalityKey prints a term with the index of its metavariables, so that two copies of an equation get different keys. */
+func equalityKey(t AST.Term) string {
+	switch typed := t.(type) {
+	case AST.Meta:
+		return fmt.Sprintf("%s#%d", typed.GetName(), typed.GetIndex())
+	case AST.Fun:
+		key := typed.GetID().ToString() + "("
+		for i, arg := range typed.GetArgs().GetSlice() {
+			if i > 0 {
+				key += ","
+			}
+			key += equalityKey(arg)
+		}
+		return key + ")"
+	default:
+		return t.ToString()
+	}
 }
