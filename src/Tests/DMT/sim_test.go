@@ -39,180 +39,53 @@
 package dmt_test
 
 import (
+	"github.com/GoelandProver/Goeland/AST"
+	"github.com/GoelandProver/Goeland/Lib"
 	"testing"
 
-	dmt "github.com/GoelandProver/Goeland/modules/dmt"
-	typing "github.com/GoelandProver/Goeland/polymorphism/typing"
-	basictypes "github.com/GoelandProver/Goeland/types/basic-types"
+	"github.com/GoelandProver/Goeland/Mods/dmt"
 )
 
 /**
- * This function tests if : forall x.P(x) is rewritten as T/¬T
+ * This function tests that forall x.P(x) is not registered as a rewrite rule
  **/
 func TestAxiomRewriting(t *testing.T) {
 	initDMT()
 
 	// forall x.P(x)
-	axiom := basictypes.MakerAll([]basictypes.Var{x}, basictypes.MakerPred(P, basictypes.NewTermList(x), []typing.TypeApp{}))
+	axiom := AST.MakerAll(Lib.MkListV[AST.TypedVar](x), AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar())))
 
 	if dmt.RegisterAxiom(axiom) {
 		t.Fatalf("Error: %s has been registered as a rewrite rule when it shouldn't.", axiom.ToString())
 	}
-
-	// Top
-	// form := basictypes.MakerPred(P, basictypes.NewTermList(a), []typing.TypeApp{})
-	// substs, err := dmt.Rewrite(form)
-
-	// if err != nil {
-	// 	t.Fatalf("Error: %s not found in the rewrite tree when it should.", form.ToString())
-	// }
-
-	// if len(substs) > 1 ||
-	// 	!substs[0].GetSubst().Equals(treetypes.MakeEmptySubstitution()) ||
-	// 	len(substs[0].GetForm()) > 1 ||
-	// 	!substs[0].GetForm()[0].Equals(basictypes.MakerTop()) {
-	// 	t.Fatalf("Error: %s has not been rewritten as expected. Expected: %s, actual: %s.", form.ToString(), basictypes.MakerTop().ToString(), substs[0].GetForm()[0].ToString())
-	// }
-
-	// // ¬Top
-	// form2 := basictypes.MakerNot(basictypes.MakerPred(P, basictypes.NewTermList(a), []typing.TypeApp{}))
-	// substs, err = dmt.Rewrite(form2)
-
-	// if err != nil {
-	// 	t.Fatalf("Error: %s not found in the rewrite tree when it should.", form.ToString())
-	// }
-
-	// if len(substs) > 1 ||
-	// 	!substs[0].GetSubst().Equals(treetypes.MakeEmptySubstitution()) ||
-	// 	len(substs[0].GetForm()) > 1 ||
-	// 	!substs[0].GetForm()[0].Equals(basictypes.MakerNot(basictypes.MakerTop())) {
-	// 	t.Fatalf("Error: %s has not been rewritten as expected. Expected: %s, actual: %s.", form2.ToString(), basictypes.MakerNot(basictypes.MakerTop()).ToString(), substs[0].GetForm()[0].ToString())
-	// }
 }
 
 /**
- * This function tests if : forall x.¬P(x) is rewritten as Bot/¬Bot
+ * This function tests that forall x.¬P(x) is not registered as a rewrite rule
  **/
 func TestAxiomRewriting2(t *testing.T) {
 	initDMT()
 
 	// forall x.¬P(x)
-	axiom := basictypes.MakerAll([]basictypes.Var{x}, basictypes.MakerNot(basictypes.MakerPred(P, basictypes.NewTermList(x), []typing.TypeApp{})))
+	axiom := AST.MakerAll(Lib.MkListV[AST.TypedVar](x), AST.MakerNot(AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar()))))
 
 	if dmt.RegisterAxiom(axiom) {
 		t.Fatalf("Error: %s has been registered as a rewrite rule when it shouldn't.", axiom.ToString())
 	}
-
-	// Bot
-	// form := basictypes.MakerPred(P, basictypes.NewTermList(a), []typing.TypeApp{})
-	// substs, err := dmt.Rewrite(form)
-
-	// if err != nil {
-	// 	t.Fatalf("Error: %s not found in the rewrite tree when it should.", form.ToString())
-	// }
-
-	// if len(substs) > 1 ||
-	// 	!substs[0].GetSubst().Equals(treetypes.MakeEmptySubstitution()) ||
-	// 	len(substs[0].GetForm()) > 1 ||
-	// 	!substs[0].GetForm()[0].Equals(basictypes.MakerBot()) {
-	// 	t.Fatalf("Error: %s has not been rewritten as expected. Expected: %s, actual: %s.", form.ToString(), basictypes.MakerBot().ToString(), substs[0].GetForm()[0].ToString())
-	// }
-
-	// // ¬Bot
-	// form2 := basictypes.MakerNot(basictypes.MakerPred(P, basictypes.NewTermList(a), []typing.TypeApp{}))
-	// substs, err = dmt.Rewrite(form2)
-
-	// if err != nil {
-	// 	t.Fatalf("Error: %s not found in the rewrite tree when it should.", form2.ToString())
-	// }
-
-	// if len(substs) > 1 ||
-	// 	!substs[0].GetSubst().Equals(treetypes.MakeEmptySubstitution()) ||
-	// 	len(substs[0].GetForm()) > 1 ||
-	// 	!substs[0].GetForm()[0].Equals(basictypes.MakerNot(basictypes.MakerBot())) {
-	// 	t.Fatalf("Error: %s has not been rewritten as expected. Expected: %s, actual: %s.", form2.ToString(), basictypes.MakerNot(basictypes.MakerBot()).ToString(), substs[0].GetForm()[0].ToString())
-	// }
 }
 
 /**
- * This function tests if : forall x.P(x, x) is rewritten as T/¬T with the right substitutions
+ * This function tests that forall x.P(x, x) is not registered as a rewrite rule
  **/
 func TestAxiomRewriting3(t *testing.T) {
 	initDMT()
 
 	// forall x.P(x)
-	axiom := basictypes.MakerAll([]basictypes.Var{x}, basictypes.MakerPred(P, basictypes.NewTermList(x, x), []typing.TypeApp{}))
+	axiom := AST.MakerAll(Lib.MkListV[AST.TypedVar](x), AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar(), x.ToBoundVar())))
 
 	if dmt.RegisterAxiom(axiom) {
 		t.Fatalf("Error: %s has been registered as a rewrite rule when it shouldn't.", axiom.ToString())
 	}
-
-	// X := basictypes.MakerMeta("X", 1)
-	// Y := basictypes.MakerMeta("Y", 1)
-	// // Top
-	// form := basictypes.MakerPred(P, basictypes.NewTermList(X, Y), []typing.TypeApp{})
-	// substs, err := dmt.Rewrite(form)
-
-	// if err != nil {
-	// 	t.Fatalf("Error: %s not found in the rewrite tree when it should.", form.ToString())
-	// }
-
-	// Z1, _ := substs[0].GetSubst().Get(X)
-	// Z2, _ := substs[0].GetSubst().Get(Y)
-
-	// if len(substs) > 1 ||
-	// 	!(Z1.Equals(Y) || Z2.Equals(X)) ||
-	// 	len(substs[0].GetForm()) > 1 ||
-	// 	!substs[0].GetForm()[0].Equals(basictypes.MakerTop()) {
-	// 	t.Fatalf("Error: %s has not been rewritten as expected. Expected: %s, actual: %s.", form.ToString(), basictypes.MakerTop().ToString(), substs[0].GetForm()[0].ToString())
-	// }
-
-	// // ¬Top
-	// form2 := basictypes.MakerNot(basictypes.MakerPred(P, basictypes.NewTermList(X, Y), []typing.TypeApp{}))
-	// substs, err = dmt.Rewrite(form2)
-
-	// if err != nil {
-	// 	t.Fatalf("Error: %s not found in the rewrite tree when it should.", form2.ToString())
-	// }
-
-	// Z1, _ = substs[0].GetSubst().Get(X)
-	// Z2, _ = substs[0].GetSubst().Get(Y)
-
-	// if len(substs) > 1 ||
-	// 	!(Z1.Equals(Y) || Z2.Equals(X)) ||
-	// 	len(substs[0].GetForm()) > 1 ||
-	// 	!substs[0].GetForm()[0].Equals(basictypes.MakerNot(basictypes.MakerTop())) {
-	// 	t.Fatalf("Error: %s has not been rewritten as expected. Expected: %s, actual: %s.", form2.ToString(), basictypes.MakerNot(basictypes.MakerTop()).ToString(), substs[0].GetForm()[0].ToString())
-	// }
-
-	// // Top with subst
-	// form3 := basictypes.MakerPred(P, basictypes.NewTermList(a, Y), []typing.TypeApp{})
-	// substs, err = dmt.Rewrite(form3)
-
-	// if err != nil {
-	// 	t.Fatalf("Error: %s not found in the rewrite tree when it should.", form3.ToString())
-	// }
-
-	// Z2, _ = substs[0].GetSubst().Get(Y)
-
-	// if len(substs) > 1 ||
-	// 	!Z2.Equals(a) ||
-	// 	len(substs[0].GetForm()) > 1 ||
-	// 	!substs[0].GetForm()[0].Equals(basictypes.MakerTop()) {
-	// 	t.Fatalf("Error: %s has not been rewritten as expected. Expected: %s, actual: %s.", form3.ToString(), basictypes.MakerTop().ToString(), substs[0].GetForm()[0].ToString())
-	// }
-
-	// // Should fail
-	// form4 := basictypes.MakerPred(P, basictypes.NewTermList(a, basictypes.MakerConst(basictypes.MakerId("b"))), []typing.TypeApp{})
-	// substs, err = dmt.Rewrite(form4)
-
-	// if err != nil {
-	// 	t.Fatalf("Error: %s found in the rewrite tree when it shouldn't.", form4.ToString())
-	// }
-
-	// if len(substs) > 1 || !substs[0].GetSubst().Equals(treetypes.Failure()) {
-	// 	t.Fatalf("Error: error not triggered when searching for something not in the rewrite tree.")
-	// }
 }
 
 /**
@@ -222,28 +95,28 @@ func TestAxiomRewriting4(t *testing.T) {
 	initDMT()
 
 	// forall x.x = x
-	axiom := basictypes.MakerAll([]basictypes.Var{x}, basictypes.MakerPred(basictypes.Id_eq, basictypes.NewTermList(x, x), []typing.TypeApp{}))
+	axiom := AST.MakerAll(Lib.MkListV[AST.TypedVar](x), AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar(), x.ToBoundVar())))
 
 	if dmt.RegisterAxiom(axiom) {
 		t.Fatalf("Error: %s has been registered as a rewrite rule when it's an equality.", axiom.ToString())
 	}
 
 	// forall x.x != x
-	axiom = basictypes.MakerAll([]basictypes.Var{x}, basictypes.MakerPred(basictypes.Id_eq, basictypes.NewTermList(x, x), []typing.TypeApp{}))
+	axiom = AST.MakerAll(Lib.MkListV[AST.TypedVar](x), AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar(), x.ToBoundVar())))
 
 	if dmt.RegisterAxiom(axiom) {
 		t.Fatalf("Error: %s has been registered as a rewrite rule when it's an equality.", axiom.ToString())
 	}
 
 	// forall x.¬(x = x)
-	axiom = basictypes.MakerAll([]basictypes.Var{x}, basictypes.MakerNot(basictypes.MakerPred(basictypes.Id_eq, basictypes.NewTermList(x, x), []typing.TypeApp{})))
+	axiom = AST.MakerAll(Lib.MkListV[AST.TypedVar](x), AST.MakerNot(AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar(), x.ToBoundVar()))))
 
 	if dmt.RegisterAxiom(axiom) {
 		t.Fatalf("Error: %s has been registered as a rewrite rule when it's an equality.", axiom.ToString())
 	}
 
 	// forall x.¬(x != x)
-	axiom = basictypes.MakerAll([]basictypes.Var{x}, basictypes.MakerNot(basictypes.MakerPred(basictypes.Id_eq, basictypes.NewTermList(x, x), []typing.TypeApp{})))
+	axiom = AST.MakerAll(Lib.MkListV[AST.TypedVar](x), AST.MakerNot(AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar(), x.ToBoundVar()))))
 
 	if dmt.RegisterAxiom(axiom) {
 		t.Fatalf("Error: %s has been registered as a rewrite rule when it's an equality.", axiom.ToString())
