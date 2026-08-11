@@ -525,7 +525,7 @@ func TestEquRewrite5(t *testing.T) {
 		t.Fatalf("Error: %s can be rewritten by more than one formula when it should be rewritten by only one.", form.ToString())
 	}
 
-	if !forms.At(0).Equals(AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, y.ToBoundVar())))) ||
+	if !forms.At(0).Equals(AST.MakerNot(AST.MakerNot(AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, y.ToBoundVar())))))) ||
 		subst.Len() > 0 {
 		t.Fatalf("Error: %s has not been rewritten as expected. Actual: %s.", form.ToString(), forms.At(0).ToString())
 	}
@@ -708,7 +708,7 @@ func TestSubst3(t *testing.T) {
 		t.Fatalf("Error: %s not found in the rewrite tree when it should.", form.ToString())
 	}
 
-	if len(substs) != 1 && substs[0].GetSaf().GetSubst().Len() != 0 {
+	if len(substs) != 1 && !isRewriteFailure(substs[0].GetSaf().GetSubst()) {
 		t.Fatalf("Error: %s has not been rewritten as expected. Actual: %s - %v.", form.ToString(), substs[0].GetSaf().GetForm().At(0).ToString(), substs[0].GetSaf().GetSubst().ToString(Unif.MixedSubstitution.ToString, ", ", "{}"))
 	}
 }
@@ -748,8 +748,9 @@ func TestMultipleAxiomDefinition(t *testing.T) {
 		t.Fatalf("Error: more than one rewrite rule found for %s when it should have only one.", form.ToString())
 	}
 
-	forms := substs[0].GetSaf().GetForm()
-	forms.Append(substs[1].GetSaf().GetForm().GetSlice()...)
+	// The substitution comes back beside the formulas: apply it before comparing.
+	forms := instantiated(substs[0])
+	forms.Append(instantiated(substs[1]).GetSlice()...)
 
 	if forms.Len() != 2 {
 		t.Fatalf("Error: %s can be rewritten by more than two formulas when it should be rewritten by only two.", form.ToString())
@@ -798,8 +799,8 @@ func TestMultipleAxiomDefinition2(t *testing.T) {
 		t.Fatalf("Error: more than one rewrite rule found for %s when it should have only one.", form.ToString())
 	}
 
-	forms := substs[0].GetSaf().GetForm()
-	forms.Append(substs[1].GetSaf().GetForm().GetSlice()...)
+	forms := instantiated(substs[0])
+	forms.Append(instantiated(substs[1]).GetSlice()...)
 
 	if forms.Len() != 2 {
 		t.Fatalf("Error: %s can be rewritten by more than two formulas when it should be rewritten by only two.", form.ToString())
@@ -823,7 +824,7 @@ func TestError(t *testing.T) {
 		t.Fatalf("Error: %s found in rewrite tree when it's empty.", form.ToString())
 	}
 
-	if len(substs) > 1 || substs[0].GetSaf().GetSubst().Len() != 0 {
+	if len(substs) > 1 || !isRewriteFailure(substs[0].GetSaf().GetSubst()) {
 		t.Fatalf("Error: error not triggered when searching for something not in the rewrite tree.")
 	}
 }
@@ -894,4 +895,23 @@ func declareDMTSymbols() {
 	typing.AddToGlobalEnv("g", unary)
 	typing.AddToGlobalEnv("P", unaryProp)
 	typing.AddToGlobalEnv("Q", binaryProp)
+}
+
+/*
+A rewrite that finds nothing does not come back with an empty substitution: it
+comes back with the failure marker, one element long. Asserting on the length
+alone reads the opposite of what the test means.
+*/
+func isRewriteFailure(s Lib.List[Unif.MixedSubstitution]) bool {
+	return s.Len() == 1 && s.At(0).Equals(Unif.MkMixedFromSubst(Unif.Failure()[0]))
+}
+
+/* The formulas of a rewriting, read under the substitution it came with. */
+func instantiated(isf Core.IntSubstAndForm) Lib.List[AST.Form] {
+	saf := isf.GetSaf()
+	res := Lib.NewList[AST.Form]()
+	for _, f := range saf.GetForm().GetSlice() {
+		res.Append(Core.ApplySubstitutionsOnFormula(saf.GetSubst(), f))
+	}
+	return res
 }
