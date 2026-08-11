@@ -178,7 +178,15 @@ func equalityKey(t AST.Term) string {
 	case AST.Meta:
 		return fmt.Sprintf("%s#%d", typed.GetName(), typed.GetIndex())
 	case AST.Fun:
-		key := typed.GetID().ToString() + "("
+		// The type arguments are part of the key, as they are of the term.
+		key := typed.GetID().ToString() + "["
+		for i, ty := range typed.GetTyArgs().GetSlice() {
+			if i > 0 {
+				key += ","
+			}
+			key += ty.ToString()
+		}
+		key += "]("
 		for i, arg := range typed.GetArgs().GetSlice() {
 			if i > 0 {
 				key += ","
