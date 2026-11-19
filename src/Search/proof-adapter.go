@@ -363,14 +363,24 @@ func getFunctionalTermAtOcc(
 	index := int(occurrence.At(0))
 	next_occ := occurrence.Slice(1, occurrence.Len())
 
+	// The same offset getFunctionalOcc used when it recorded this occurrence:
+	// the type arguments are only numbered with the terms when the proof carries
+	// types. Subtracting them unconditionally made the index of the first term of
+	// a predicate that has a type argument negative, and a predicate that has one
+	// is exactly what equality is.
+	offset := 0
+	if Glob.GetTypeProof() {
+		offset = tys.Len()
+	}
+
 	if Glob.GetTypeProof() && index < tys.Len() {
 		return Lib.MkLeft[AST.Ty, AST.Term](getTermInTy(tys.At(index), next_occ))
 	} else {
-		if index-tys.Len() >= terms.Len() {
+		if index-offset >= terms.Len() {
 			Glob.Anomaly(label, "Searching for an occurrence of an unknown term")
 		}
 
-		return getTermInTerm(terms.At(index-tys.Len()), next_occ)
+		return getTermInTerm(terms.At(index-offset), next_occ)
 	}
 }
 
