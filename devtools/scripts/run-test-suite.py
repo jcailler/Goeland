@@ -232,8 +232,11 @@ def compareOutputs(f, parser):
 
 if __name__ == "__main__":
     outputTest = ["-proof", "-otptp", "-osctptp"]
+    # The LambdaPi check runs only with --lp.
+    check_lp = "--lp" in sys.argv[1:]
     # An optional glob runs only part of the suite.
-    pattern = sys.argv[1] if len(sys.argv) > 1 else "test-suite/**/*.p"
+    globs = [a for a in sys.argv[1:] if not a.startswith("-")]
+    pattern = globs[0] if globs else "test-suite/**/*.p"
     for f in sorted(glob.glob(pattern)):
         parser = Parser(f)
         print(f"{f}\t{parser.getArgsForPrinting()}")
@@ -242,4 +245,5 @@ if __name__ == "__main__":
             compareOutputs(f, parser)
         else :
             runWithRocqChk(f, parser)
-            runWithLpChk(f, parser)
+            if check_lp:
+                runWithLpChk(f, parser)
