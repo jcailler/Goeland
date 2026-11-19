@@ -18,7 +18,13 @@ class Parser:
         for param in self.PARAMETERS:
             self.parameters[param] = self.parseGen(f"% {param}:").strip()
 
-        self.parameters["env"] = self.parameters["env"].replace("$(PWD)", os.path.dirname(os.path.abspath(__file__)))
+        # $(PWD) is the directory the suite is run from, the way it reads, and
+        # the way the rest of the runner already works: the default glob and the
+        # path to the prover are both relative to it. Substituting the script's
+        # own directory instead pointed every env path one level too deep once
+        # the scripts moved into scripts/, which is why bug_41-2.p could not
+        # find its axiom file.
+        self.parameters["env"] = self.parameters["env"].replace("$(PWD)", os.getcwd())
 
         args_avoid_chk = ["-proof", "-otptp", "-osctptp"]
         if "no_chk" in filename or self.parameters["exit"] != "" or any(arg in self.parameters["args"] for arg in args_avoid_chk) or self.parameters["result"] == "NOT VALID":
