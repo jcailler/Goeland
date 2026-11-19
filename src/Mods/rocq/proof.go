@@ -53,9 +53,15 @@ var dummy int
 func makeRocqProofFromIProof(proof Search.IProof) string {
 	dummy = 0
 	axioms, conjecture := CertifUtils.ProcessMainFormula(proof.AppliedOn())
+	// The problem's own terms, which the proof names as they are, are read on the root, the only node holding every axiom.
+	ground := proof.AppliedOn().GetSubTerms()
 	totalAxioms := axioms.Len()
 	if Glob.IsLoaded("dmt") {
 		axioms.Append(dmt.GetRegisteredAxioms().GetSlice()...)
+		// The axioms DMT turned into rewrite rules are no longer in the root.
+		for _, axiom := range dmt.GetRegisteredAxioms().GetSlice() {
+			ground = ground.Union(axiom.GetSubTerms())
+		}
 	}
 	var resultingString string
 	resultingString = makeTheorem(axioms, conjecture)
@@ -87,7 +93,7 @@ func makeRocqProofFromIProof(proof Search.IProof) string {
 			}))
 
 	resultingString += followProofSteps(proof, hypotheses, CertifUtils.EmptyEpsilon(
-		proof.AppliedOn().GetSubTerms(),
+		ground,
 		func(t AST.Term) AST.Term {
 			switch id := AST.GetSymbol(t).(type) {
 			case Lib.Some[AST.Id]:
