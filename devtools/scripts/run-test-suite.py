@@ -36,7 +36,7 @@ class Parser:
         arguments = self.parameters["args"] + checker_args
         timeout = ""
         try:
-            timeout = f"timeout {int(self.parameters["timeout"])} "
+            timeout = f"timeout {int(self.parameters['timeout'])} "
         except ValueError:
             pass
 
@@ -169,7 +169,7 @@ def runWithExpected(f, parser, checker_args, check_fun):
 
     if parser.parameters["exit"] != '':
         if int(parser.parameters["exit"]) != exit_code:
-            print(f"Error: expected exit code '{parser.parameters["exit"]}', got: '{exit_code}'")
+            print(f"Error: expected exit code '{parser.parameters['exit']}', got: '{exit_code}'")
             exit(1)
         else: return
 
@@ -231,7 +231,9 @@ def compareOutputs(f, parser):
 
 if __name__ == "__main__":
     outputTest = ["-proof", "-otptp", "-osctptp"]
-    for f in sorted(glob.glob("test-suite/**/*.p")):
+    # An optional glob runs only part of the suite.
+    pattern = sys.argv[1] if len(sys.argv) > 1 else "test-suite/**/*.p"
+    for f in sorted(glob.glob(pattern)):
         parser = Parser(f)
         print(f"{f}\t{parser.getArgsForPrinting()}")
 
