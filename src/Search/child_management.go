@@ -326,6 +326,16 @@ func (ds *destructiveSearch) manageBacktrackForDMT(args wcdArgs) {
 	ds.waitChildren(args)
 }
 
+/* lastAttemptStart gives where the latest attempt of node nodeId begins in proofList, its last step numbered after the node, so that a restart replaces the whole attempt. */
+func lastAttemptStart(proofList TableauxProof, nodeId int) int {
+	for i := len(proofList) - 1; i >= 0; i-- {
+		if proofList[i].Node_id == nodeId {
+			return i
+		}
+	}
+	return len(proofList) - 1
+}
+
 func updateProof(args wcdArgs, proofChildren []TableauxProof) State {
 	// Update the proof with the given children proofs.
 	if Glob.GetProof() {
@@ -336,7 +346,8 @@ func updateProof(args wcdArgs, proofChildren []TableauxProof) State {
 				proofList[len(proofList)-1].Children = []TableauxProof{}
 				proofList = append(proofList, proofChildren[0]...)
 			} else {
-				proofList = append(proofList[:len(proofList)-1], proofChildren[0]...)
+				cut := lastAttemptStart(proofList, args.nodeId)
+				proofList = append(append(TableauxProof{}, proofList[:cut]...), proofChildren[0]...)
 			}
 		} else {
 			args.st.SetCurrentProofChildren(proofChildren)
