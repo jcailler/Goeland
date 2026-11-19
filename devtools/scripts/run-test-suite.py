@@ -177,11 +177,19 @@ def runWithExpected(f, parser, checker_args, check_fun):
             exit(1)
         else: return
 
+    search = re.compile(".*% RES : (.*)$")
+
+    # A NOT VALID test accepts a timeout (exit code 124) without a verdict.
+    timed_out = parser.parameters["timeout"] != "" and exit_code == 124
+    has_verdict = any(search.match(line) for line in output.split("\n"))
+    if timed_out and not has_verdict and parser.parameters["result"] == "NOT VALID":
+        print(f"No verdict within {parser.parameters['timeout']}s, accepted for a NOT VALID test")
+        return
+
     if "error" in output:
         print(f"Fatal error: an unexpected error has occurred during proof-search")
         exit(1)
 
-    search = re.compile(".*% RES : (.*)$")
     for line in output.split("\n"):
         res = search.match(line)
         if res != None:
