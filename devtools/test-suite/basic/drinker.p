@@ -1,3 +1,4 @@
+% result: VALID
 fof(drinker, conjecture, 
     ? [X] :
     (d(X)

@@ -1,3 +1,4 @@
+% result: VALID
 fof(a_holds, axiom, 
     a).
 

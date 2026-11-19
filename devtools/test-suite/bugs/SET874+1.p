@@ -40,8 +40,8 @@ fof(commutativity_k2_xboole_0, axiom,
 
 fof(d2_tarski, axiom, 
     ! [A, B, C] :
-    (C = unordered_pair(A, B) <= >! [D] :
-    (in_p(D, C) <= >(D = A
+    (C = unordered_pair(A, B) <=>! [D] :
+    (in_p(D, C) <=>(D = A
     | D = B)))).
 
 fof(fc2_xboole_0, axiom, 
