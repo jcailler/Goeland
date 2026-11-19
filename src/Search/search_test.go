@@ -567,3 +567,16 @@ func TestVacuousDeltaKeepsItsSkolemTerm(t *testing.T) {
 		t.Fatalf("the Skolem term should read sk(X, Y), got %s", tm.Val.(Lib.Right[AST.Ty, AST.Term]).Val.ToString())
 	}
 }
+
+// Node 76 ran twice, each attempt opening with a step of its own id, so a third attempt replaces the second from index 3 on.
+func TestRestartCutsAtTheLatestAttempt(t *testing.T) {
+	step := func(id int) ProofStruct {
+		p := MakeEmptyProofStruct()
+		p.Node_id = id
+		return p
+	}
+	proof := TableauxProof{step(10), step(76), step(92), step(76), step(99)}
+	if cut := lastAttemptStart(proof, 76); cut != 3 {
+		t.Fatalf("cut at %d, the latest attempt of node 76 starts at 3", cut)
+	}
+}
