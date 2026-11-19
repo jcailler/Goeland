@@ -81,7 +81,8 @@ def isExecutable(prog) :
 def makeGenericCheck(command, extension, cleanup_always, cleanup_compile_success, f, output):
     check_lines = getRelevantOutput(output)
     check_success = False
-    filename = os.getcwd() + "/" + os.path.basename(f)[:-2].replace("-", "_")
+    # A Rocq module name only allows letters, digits and underscores.
+    filename = os.getcwd() + "/" + re.sub(r"[^A-Za-z0-9_]", "_", os.path.basename(f)[:-2])
 
     with open(f"{filename}.{extension}", "w") as chk_file:
         chk_file.write("\n".join(check_lines))
@@ -89,8 +90,10 @@ def makeGenericCheck(command, extension, cleanup_always, cleanup_compile_success
     result = run(f"{command} {filename}.{extension}", stdout=PIPE, stderr=PIPE, universal_newlines=True, shell=True, encoding='utf-8')
     check_success = result.returncode == 0
 
+    # Rocq leaves no .glob when it refuses a file before reading it.
     for ext in cleanup_always:
-        os.remove(f"{filename}.{ext}")
+        if os.path.exists(f"{filename}.{ext}"):
+            os.remove(f"{filename}.{ext}")
 
     if not check_success:
         return False, result.stderr
