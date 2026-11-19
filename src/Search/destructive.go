@@ -426,6 +426,11 @@ var TryEquality = func(atomics_for_dmt Core.FormAndTermsList, st State, new_atom
 	return false
 }
 
+// TryEqualityAtReintroduction is offered the branch just before a metavariable is reintroduced; it does nothing by default.
+var TryEqualityAtReintroduction = func(st State, atomicsForDMT Core.FormAndTermsList, fatherId uint64, cha Communication, nodeId int, originalNodeId int) bool {
+	return false
+}
+
 /** Filter Atomics for DMT
 * last condition to don't loop on the same formula
 * We can rewrite iff :
@@ -1400,6 +1405,10 @@ func (ds *destructiveSearch) manageGammaRules(fatherId uint64, state State, c Co
 func (ds *destructiveSearch) manageReintroductionRules(fatherId uint64, state State, c Communication, originalNodeId int, metaToReintroduce []int, newAtomics Core.FormAndTermsList, currentNodeId int, reintroduceAnyway bool) {
 
 	currentMTR := -1
+
+	if TryEqualityAtReintroduction(state, newAtomics, fatherId, c, currentNodeId, originalNodeId) {
+		return
+	}
 
 	debug(Lib.MkLazy(func() string { return "Reintroduction" }))
 	debug(

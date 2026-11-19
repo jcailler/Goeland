@@ -58,10 +58,49 @@ func Enable() {
 	Search.TryEquality = TryEquality
 }
 
+// EnableSuperpositionAtReintroduction uses congruence closure in the search and superposition at the reintroduction points.
+func EnableSuperpositionAtReintroduction() {
+	equality.Enable()
+	Search.TryEquality = TryEqualityGroundOnly
+	Search.TryEqualityAtReintroduction = equality.TryEqualityAtReintroduction
+}
+
+// TryEqualityGroundOnly closes the branch on a ground contradiction and otherwise declines.
+func TryEqualityGroundOnly(
+	atomics_for_dmt Core.FormAndTermsList,
+	st Search.State,
+	new_atomics Core.FormAndTermsList,
+	father_id uint64,
+	cha Search.Communication,
+	node_id int,
+	original_node_id int,
+) bool {
+	return closeOnGroundContradiction(
+		atomics_for_dmt, st, father_id, cha, node_id, original_node_id)
+}
+
 func TryEquality(
 	atomics_for_dmt Core.FormAndTermsList,
 	st Search.State,
 	new_atomics Core.FormAndTermsList,
+	father_id uint64,
+	cha Search.Communication,
+	node_id int,
+	original_node_id int,
+) bool {
+	if closeOnGroundContradiction(
+		atomics_for_dmt, st, father_id, cha, node_id, original_node_id) {
+		return true
+	}
+
+	return equality.TryEquality(
+		atomics_for_dmt, st, new_atomics, father_id, cha, node_id, original_node_id,
+	)
+}
+
+func closeOnGroundContradiction(
+	atomics_for_dmt Core.FormAndTermsList,
+	st Search.State,
 	father_id uint64,
 	cha Search.Communication,
 	node_id int,
@@ -85,7 +124,5 @@ func TryEquality(
 		return true
 	}
 
-	return equality.TryEquality(
-		atomics_for_dmt, st, new_atomics, father_id, cha, node_id, original_node_id,
-	)
+	return false
 }

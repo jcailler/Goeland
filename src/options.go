@@ -244,6 +244,13 @@ func buildOptions() {
 		func(bool) { cc.Enable() },
 		func(bool) {})
 	(&option[bool]{}).init(
+		"cc_reintro",
+		false,
+		"Reasons on equality with congruence closure alone during the search, and "+
+			"keeps superposition for the reintroduction points",
+		func(bool) { cc.EnableSuperpositionAtReintroduction() },
+		func(bool) {})
+	(&option[bool]{}).init(
 		"type_proof",
 		false,
 		"Enables type proof visualisation",

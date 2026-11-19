@@ -114,3 +114,42 @@ func EqualityReasoning(eqStruct eqStruct.EqualityStruct, tree_pos, tree_neg Unif
 		return false, []Unif.Substitutions{}
 	}
 }
+
+// substsToClosure turns the substitutions found by superposition into closure substitutions.
+func substsToClosure(substEq []Unif.Substitutions) Lib.List[Lib.List[Unif.MixedSubstitution]] {
+	res := Lib.NewList[Lib.List[Unif.MixedSubstitution]]()
+	for _, substs := range substEq {
+		local := Lib.NewList[Unif.MixedSubstitution]()
+		for _, subst := range substs {
+			local.Append(Unif.MkMixedFromSubst(subst))
+		}
+		res.Append(local)
+	}
+	return res
+}
+
+// TryEqualityAtReintroduction runs superposition on the branch as it stands, which TryEquality declines to do.
+func TryEqualityAtReintroduction(st Search.State, atomicsForDMT Core.FormAndTermsList, fatherId uint64, cha Search.Communication, nodeId int, originalNodeId int) bool {
+	debug(Lib.MkLazy(func() string { return "Superposition tried at a reintroduction point" }))
+
+	atomics := append(st.GetAtomic(), atomicsForDMT...)
+	resEq, substEq := EqualityReasoning(
+		st.GetEqStruct(), st.GetTreePos(), st.GetTreeNeg(), atomics.ExtractForms(), originalNodeId)
+	if !resEq {
+		return false
+	}
+
+	debug(Lib.MkLazy(func() string {
+		return "Superposition closed the branch at a reintroduction point"
+	}))
+	Search.UsedSearch.ManageClosureRule(
+		fatherId,
+		&st,
+		cha,
+		substsToClosure(substEq),
+		Core.MakeFormAndTerm(AST.EmptyPredEq, Lib.NewList[AST.Term]()),
+		nodeId,
+		originalNodeId,
+	)
+	return true
+}
