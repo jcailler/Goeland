@@ -1,3 +1,4 @@
+% result: VALID
 % Status   : Theorem
 
 fof(eq, axiom, 
