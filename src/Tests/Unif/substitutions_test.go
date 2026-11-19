@@ -101,3 +101,22 @@ func TestUnifyReturnsTheActualBindings(t *testing.T) {
 		t.Fatalf("expected {S |-> first_movers, TO |-> c}, got %s", res.ToString())
 	}
 }
+
+// A failed merge must stay a failure when an unbound key follows the conflict.
+func TestMergeConflictingSubstitutionFollowedByFreshKeyFails(t *testing.T) {
+	x := AST.MakerMeta("X", 1, AST.TIndividual())
+	z := AST.MakerMeta("Z", 2, AST.TIndividual())
+	a, b, d := fn("a"), fn("b"), fn("d")
+
+	s1 := Unif.MakeEmptySubstitution()
+	s1.Set(x, a)
+
+	s2 := Unif.MakeEmptySubstitution()
+	s2.Set(x, b)
+	s2.Set(z, d)
+
+	merged, _ := Unif.MergeSubstitutions(s1, s2)
+	if !merged.Equals(Unif.Failure()) {
+		t.Fatalf("merge({X |-> a}, {X |-> b, Z |-> d}) gives %s", merged.ToString())
+	}
+}
