@@ -3,13 +3,12 @@
 % Bug Rocq output
 % Bug TR output because of dummy skolem symbol/FV
 %
-% The verdict is right and comes in a fraction of a second; what this file
-% witnesses is the proof output, where a Skolem symbol carries metavariables the
-% branch does not justify. The deep-embedded checker rejects it with "is not a
-% valid Skolem symbol in the context". SYN361+1 fails the same way on the whole
-% SYN domain, and it is the only proof of the 193 printable ones that Rocq
-% refuses, so this file is the small case of the one remaining defect of the
-% TableauxRocq output.
+% Both outputs print a correct proof now. On tableauxRocq3 the TableauxRocq
+% output stops with "Error in TermToTR", the dummy Skolem symbol noted above;
+% the equality work repaired it. The legacy Rocq proof compiles on
+% tableauxRocq3 already. This file failed the suite for another reason: the
+% runner named the Rocq file after the problem, SYN346+1.v, and Rocq refuses a
+% module name with a "+" in it before reading a line of the proof.
 %--------------------------------------------------------------------------
 % File     : SYN346+1 : TPTP v9.2.1. Released v2.0.0.
 % Domain   : Syntactic
