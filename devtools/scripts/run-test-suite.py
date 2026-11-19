@@ -18,7 +18,8 @@ class Parser:
         for param in self.PARAMETERS:
             self.parameters[param] = self.parseGen(f"% {param}:").strip()
 
-        self.parameters["env"] = self.parameters["env"].replace("$(PWD)", os.path.dirname(os.path.abspath(__file__)))
+        # $(PWD) is the directory the suite is run from.
+        self.parameters["env"] = self.parameters["env"].replace("$(PWD)", os.getcwd())
 
         args_avoid_chk = ["-proof", "-otptp", "-osctptp"]
         if "no_chk" in filename or self.parameters["exit"] != "" or any(arg in self.parameters["args"] for arg in args_avoid_chk) or self.parameters["result"] == "NOT VALID":
