@@ -1,4 +1,10 @@
 % Bug all proof output
+%
+% No expected verdict is declared because there is none to declare: the search
+% prints nothing in 70 seconds, with or without a single bounded pass, so the
+% proof output this file is about is never reached. The file is kept as the
+% record of that, and the runner reports it as a failure for want of a way to
+% say "not answered yet".
 %------------------------------------------------------------------------------
 % File     : SET874+1 : TPTP v9.2.1. Released v3.2.0.
 % Domain   : Set theory
