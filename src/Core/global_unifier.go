@@ -68,15 +68,63 @@ func MakeUnifier() Unifier {
 	return Unifier{localUnifiers: []Glob.Pair[substitutions, []substitutions]{}}
 }
 
-func MergeUnifierList(ls []Unifier) Unifier {
+/* MergeUnifierList merges the unifiers of a node's children, whose groups first forget the metas no one outside a subtree sees. */
+func MergeUnifierList(ls []Unifier, known Lib.Set[AST.Meta]) Unifier {
 	if !Glob.GetProof() {
 		return MakeUnifier()
 	}
+	ls = pruneLocalMetas(ls, known)
 	unifier := ls[0]
 	for i := 1; i < len(ls); i++ {
 		unifier.Merge(ls[i])
 	}
 	return unifier
+}
+
+func pruneLocalMetas(ls []Unifier, known Lib.Set[AST.Meta]) []Unifier {
+	keys := make([]Lib.Set[AST.Meta], len(ls))
+	inValues := Lib.EmptySet[AST.Meta]()
+	for i, u := range ls {
+		keys[i] = Lib.EmptySet[AST.Meta]()
+		for _, p := range u.localUnifiers {
+			for _, binding := range p.Fst.GetSlice() {
+				switch s := binding.Substitution().(type) {
+				case Lib.Some[Unif.Substitution]:
+					key, value := s.Val.Get()
+					keys[i] = keys[i].Add(key)
+					inValues = inValues.Union(value.GetMetas())
+				}
+			}
+		}
+	}
+
+	isLocalTo := func(i int, meta AST.Meta) bool {
+		if known.Contains(meta) || inValues.Contains(meta) {
+			return false
+		}
+		for j := range ls {
+			if j != i && keys[j].Contains(meta) {
+				return false
+			}
+		}
+		return true
+	}
+
+	res := make([]Unifier, len(ls))
+	for i, u := range ls {
+		groups := []Glob.Pair[substitutions, []substitutions]{}
+		for _, p := range u.localUnifiers {
+			key := Lib.NewList[Unif.MixedSubstitution]()
+			for _, binding := range p.Fst.GetSlice() {
+				if s, ok := binding.Substitution().(Lib.Some[Unif.Substitution]); !ok || !isLocalTo(i, s.Val.Key()) {
+					key.Append(binding)
+				}
+			}
+			groups = appendNewUnifiersIfNeeded(groups, key, p.Snd)
+		}
+		res[i] = Unifier{localUnifiers: groups}
+	}
+	return res
 }
 
 /** Adds the given substitutions to the unifiers if it matches */
@@ -87,7 +135,9 @@ func (u *Unifier) AddSubstitutions(cleanedSubst, actualSubst substitutions) {
 	found := false
 	for i, p := range u.localUnifiers {
 		if Lib.ListEquals(p.Fst, cleanedSubst) {
-			u.localUnifiers[i].Snd = append(u.localUnifiers[i].Snd, actualSubst)
+			if len(p.Snd) == 0 {
+				u.localUnifiers[i].Snd = []substitutions{actualSubst}
+			}
 			found = true
 		}
 	}
@@ -226,10 +276,16 @@ func (u *Unifier) PruneMetasInSubsts(metas Lib.Set[AST.Meta]) {
 	u.localUnifiers = newUnifiers
 }
 
+/* A group keeps a single full substitution: those sharing a key differ only on metas the subtree hides. */
 func appendNewUnifiersIfNeeded(unifiers []Glob.Pair[substitutions, []substitutions], res substitutions, newUnifs []substitutions) []Glob.Pair[substitutions, []substitutions] {
+	if len(newUnifs) > 1 {
+		newUnifs = newUnifs[:1]
+	}
 	for i, unif := range unifiers {
 		if Lib.ListEquals(unif.Fst, res) {
-			unifiers[i].Snd = append(unifiers[i].Snd, newUnifs...)
+			if len(unif.Snd) == 0 {
+				unifiers[i].Snd = newUnifs
+			}
 			return unifiers
 		}
 	}

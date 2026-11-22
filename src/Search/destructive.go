@@ -484,7 +484,11 @@ func (ds *destructiveSearch) waitChildren(args wcdArgs) {
 		)
 		if status == CLOSE_BY_ITSELF || status == SUBST_FOR_PARENT {
 			// Updates the Glob unifier using the children's. Every substitution is compatible.
-			args.st.SetGlobUnifier(Core.MergeUnifierList(unifiers))
+			known := args.st.GetMM().Union(args.st.GetMC()).Union(Core.GetMetaFromSubst(args.st.GetAppliedSubst().GetSubst()))
+			for _, subst := range substs {
+				known = known.Union(Core.GetMetaFromSubst(subst.GetSubst()))
+			}
+			args.st.SetGlobUnifier(Core.MergeUnifierList(unifiers, known))
 		}
 		var err error
 
