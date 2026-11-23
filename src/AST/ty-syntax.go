@@ -525,3 +525,33 @@ func MkDefaultPredType(number_of_arguments int) Ty {
 func MkDefaultFunctionType(number_of_arguments int) Ty {
 	return mkDefaultFunctionalType(number_of_arguments, TIndividual())
 }
+
+/* TyConstrSymbols gives the type constructors a type mentions, each once in order of first appearance, with their arity. */
+func TyConstrSymbols(ty Ty) Lib.List[Lib.Pair[string, int]] {
+	res := Lib.NewList[Lib.Pair[string, int]]()
+	seen := map[string]bool{}
+	var walk func(Ty)
+	walk = func(ty Ty) {
+		switch t := ty.(type) {
+		case TyConstr:
+			if !seen[t.symbol] {
+				seen[t.symbol] = true
+				res.Append(Lib.MkPair(t.symbol, t.args.Len()))
+			}
+			for _, arg := range t.args.GetSlice() {
+				walk(arg)
+			}
+		case TyProd:
+			for _, arg := range t.args.GetSlice() {
+				walk(arg)
+			}
+		case TyFunc:
+			walk(t.in)
+			walk(t.out)
+		case TyPi:
+			walk(t.ty)
+		}
+	}
+	walk(ty)
+	return res
+}

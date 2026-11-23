@@ -62,6 +62,7 @@ func makeContextIfNeeded(root AST.Form, metaList Lib.List[AST.Meta]) string {
 
 	// if AST.EmptyGlobalContext() {
 	contextual_symbols := CertifUtils.GetContextFromFormula(root)
+	resultingString += declareTypeConstructors(contextual_symbols)
 	for _, p := range contextual_symbols.GetSlice() {
 		resultingString += fmt.Sprintf("Parameter %s : %s.\n", p.Fst.ToString(), p.Snd.ToString())
 	}
@@ -87,6 +88,23 @@ func makeContextIfNeeded(root AST.Form, metaList Lib.List[AST.Meta]) string {
 	// 	}
 	// }
 	return resultingString
+}
+
+/* declareTypeConstructors declares the types a TFF problem defines, which the symbols' declarations use, and leaves the TPTP natives to the preamble. */
+func declareTypeConstructors(symbols Lib.List[Lib.Pair[AST.Id, AST.Ty]]) string {
+	declared := map[string]bool{}
+	res := ""
+	for _, p := range symbols.GetSlice() {
+		for _, c := range AST.TyConstrSymbols(p.Snd).GetSlice() {
+			name, arity := c.Fst, c.Snd
+			if !strings.HasPrefix(name, "$") && !declared[name] {
+				declared[name] = true
+				kind := strings.Repeat("Type -> ", arity) + "Type"
+				res += fmt.Sprintf("Parameter %s : %s.\n", AST.MkTyConst(name).ToString(), kind)
+			}
+		}
+	}
+	return res
 }
 
 func contextPreamble() string {
