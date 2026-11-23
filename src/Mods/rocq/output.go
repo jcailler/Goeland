@@ -121,7 +121,7 @@ func RocqPrinterAction() AST.PrinterAction {
 	}
 	rocq_action := AST.MkPrinterAction(
 		AST.PrinterIdentity,
-		func(i AST.Id) string { return i.GetName() },
+		func(i AST.Id) string { return rocqIdent(i.GetName()) },
 		AST.PrinterIdentity2[int],
 		func(metaName string, index int) string { return fmt.Sprintf("%s_%d", metaName, index) },
 		sanitize_type,
@@ -148,4 +148,53 @@ func GetContextEnabled() bool {
 // Context flag utility function
 func SetContextEnabled(ce bool) {
 	contextEnabled = true
+}
+
+// A kept name never starts with escapedPrefix, which is escaped too, so two symbols never print the same.
+const escapedPrefix = "Q_"
+
+var rocqKeywords = map[string]bool{
+	"as": true, "at": true, "cofix": true, "else": true, "end": true,
+	"exists": true, "exists2": true, "fix": true, "for": true, "forall": true,
+	"fun": true, "if": true, "IF": true, "in": true, "let": true, "match": true,
+	"mod": true, "return": true, "then": true, "using": true, "where": true,
+	"with": true, "Prop": true, "SProp": true, "Set": true, "Type": true,
+	"True": true, "False": true,
+}
+
+/* rocqIdent writes a TPTP symbol that is not a Rocq identifier, or is a keyword, as escapedPrefix and its letters and digits, every other character as _hex_. */
+func rocqIdent(name string) string {
+	// Equality and the TPTP natives ($true, $i, ...) are handled by the printer itself.
+	if name == "=" || strings.HasPrefix(name, "$") {
+		return name
+	}
+	if isRocqIdent(name) && !rocqKeywords[name] && !strings.HasPrefix(name, escapedPrefix) {
+		return name
+	}
+	var b strings.Builder
+	b.WriteString(escapedPrefix)
+	for _, r := range name {
+		if r < 128 && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		} else {
+			fmt.Fprintf(&b, "_%x_", r)
+		}
+	}
+	return b.String()
+}
+
+func isRocqIdent(name string) bool {
+	if name == "" {
+		return false
+	}
+	for i, r := range name {
+		switch {
+		// '@' (Skolem symbols) is turned into '_' by the sanitizer, as before.
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r == '_', r == '@':
+		case i > 0 && (r >= '0' && r <= '9' || r == '\''):
+		default:
+			return false
+		}
+	}
+	return true
 }
