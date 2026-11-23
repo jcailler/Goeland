@@ -54,6 +54,7 @@ package AST
 import (
 	"fmt"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -159,8 +160,8 @@ func (p *PrinterConnective) StrConn(conn Connective) string {
 	var default_connective PrinterConnective
 	switch connective := p.inherit.(type) {
 	case Lib.None[PrinterConnective]:
-		default_connective = DefaultPrinterConnectives()
-		p.inherit = Lib.MkSome(default_connective)
+		// Writing p.inherit here would race: the search goroutines share this printer.
+		default_connective = sharedDefaultConnectives()
 	case Lib.Some[PrinterConnective]:
 		default_connective = connective.Val
 	}
@@ -283,6 +284,14 @@ const (
 	SurComplexChildStart // Surrounds "complex" child of formula/type (e.g. (A * B) > C)
 	SurComplexChildEnd
 )
+
+var defaultConnectivesOnce sync.Once
+var defaultConnectives PrinterConnective
+
+func sharedDefaultConnectives() PrinterConnective {
+	defaultConnectivesOnce.Do(func() { defaultConnectives = DefaultPrinterConnectives() })
+	return defaultConnectives
+}
 
 func DefaultPrinterConnectives() PrinterConnective {
 	return MkPrinterConnective(

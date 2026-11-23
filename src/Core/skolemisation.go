@@ -132,7 +132,8 @@ func realSkolemize(
 		id = AST.MakerId(fmt.Sprintf("skoTy@%d", id.GetIndex()))
 		res = deltaForm.SubstTy(x.ToTyBoundVar(), AST.MkTyConst(id.ToString()))
 	} else {
-		selectedSkolemization, res = selectedSkolemization.Skolemize(
+		// The strategies keep their state behind shared pointers, so writing the global back would only race.
+		_, res = selectedSkolemization.Skolemize(
 			initialForm,
 			deltaForm,
 			x,

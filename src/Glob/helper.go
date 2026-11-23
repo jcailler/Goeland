@@ -153,6 +153,8 @@ func GetStart() time.Time {
 }
 
 func GetNbGoroutines() int {
+	mutex.Lock()
+	defer mutex.Unlock()
 	return nb_gor
 }
 
@@ -190,14 +192,17 @@ func IsLoaded(s string) bool {
 }
 
 func GetCptNode() int {
+	lock_cpt_node.Lock()
+	defer lock_cpt_node.Unlock()
 	return cpt_node
 }
 
+// IncrCptNode returns the value it set, so two goroutines never get the same node id.
 func IncrCptNode() int {
 	lock_cpt_node.Lock()
+	defer lock_cpt_node.Unlock()
 	cpt_node++
-	lock_cpt_node.Unlock()
-	return GetCptNode()
+	return cpt_node
 }
 
 func GetDMTBeforeEq() bool {
@@ -335,7 +340,9 @@ func SetDestructive(b bool) {
 }
 
 func SetNbGoroutines(i int) {
+	mutex.Lock()
 	nb_gor = i
+	mutex.Unlock()
 }
 
 func SetNbStep(i int) {
