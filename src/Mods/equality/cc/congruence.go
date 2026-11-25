@@ -188,7 +188,13 @@ func (c *Closure) Add(t AST.Term) (int, bool) {
 		r := c.Find(a)
 		c.uses[r] = append(c.uses[r], id)
 	}
-	c.signatures[c.currentSignature(id)] = id
+	// A new term may be congruent to a known one: after a = f(a), f(f(a)) has the signature of f(a).
+	sig := c.currentSignature(id)
+	if other, found := c.signatures[sig]; found {
+		c.merge(id, other)
+	} else {
+		c.signatures[sig] = id
+	}
 	return id, true
 }
 

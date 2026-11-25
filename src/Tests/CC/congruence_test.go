@@ -166,3 +166,22 @@ func TestLongChain(t *testing.T) {
 		t.Fatal("a chain of 200 equalities should close the branch")
 	}
 }
+
+// A term added after an equality still meets its congruence class (simple-equality_2).
+func TestCongruenceOfTermsAddedAfterAnEquality(t *testing.T) {
+	c := cc.NewClosure()
+	c.Assert(cst("a"), fn("f", cst("a")))
+	f4 := fn("f", fn("f", fn("f", fn("f", cst("a")))))
+	c.Add(f4) // after the equality: the order that used to lose the congruence
+	if !c.Equivalent(cst("a"), f4) {
+		t.Fatal("a = f(a) should give a = f(f(f(f(a)))), whatever the order the terms come in")
+	}
+}
+
+func TestGroundContradictionWithTermsAfterTheEquality(t *testing.T) {
+	a := cst("a")
+	f4 := fn("f", fn("f", fn("f", fn("f", a))))
+	if !cc.GroundContradiction(branch(eq(a, fn("f", a)), pred("p", a), not(pred("p", f4)))) {
+		t.Fatal("a = f(a), p(a), ~p(f(f(f(f(a))))) is contradictory")
+	}
+}
