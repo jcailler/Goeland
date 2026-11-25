@@ -51,6 +51,8 @@ type Epsilon struct {
 	tms    Lib.List[Lib.Pair[AST.Term, AST.Term]]
 	tys    Lib.List[Lib.Pair[AST.Ty, AST.Ty]]
 	ground Lib.Set[AST.Term]
+	// The function symbols of the problem: the heads of the ground terms.
+	symbols map[string]bool
 
 	on_term func(AST.Term) AST.Term
 	on_type func(AST.Ty) AST.Ty
@@ -62,10 +64,17 @@ func EmptyEpsilon(
 	on_type func(AST.Ty) AST.Ty,
 	get func(Lib.Either[AST.Ty, AST.Term]) string,
 ) Epsilon {
+	symbols := map[string]bool{}
+	for _, t := range ground_terms.Elements().GetSlice() {
+		if f, ok := t.(AST.Fun); ok {
+			symbols[f.GetID().GetName()] = true
+		}
+	}
 	return Epsilon{
 		tms:     Lib.NewList[Lib.Pair[AST.Term, AST.Term]](),
 		tys:     Lib.NewList[Lib.Pair[AST.Ty, AST.Ty]](),
 		ground:  ground_terms,
+		symbols: symbols,
 		on_term: on_term,
 		on_type: on_type,
 	}
@@ -86,6 +95,7 @@ func (e Epsilon) Copy() Epsilon {
 		tms:     e.tms.Clone(),
 		tys:     e.tys.Clone(),
 		ground:  e.ground,
+		symbols: e.symbols,
 		on_term: e.on_term,
 		on_type: e.on_type,
 	}
@@ -204,7 +214,8 @@ func (e Epsilon) instantiateTm(def string, tm AST.Term) string {
 		case Lib.Some[AST.Term]:
 			return v.Val.ToString()
 		case Lib.None[AST.Term]:
-			if !(e.ground.Contains(tm)) {
+			// A term the problem does not contain is printable when its head is a symbol of the problem, so only a Skolem symbol not introduced yet falls back on the default.
+			if !e.ground.Contains(tm) && !e.symbols[t.GetID().GetName()] {
 				return def
 			}
 
