@@ -352,7 +352,7 @@ func gammaStep(
 ) (string, []Lib.List[AST.Form]) {
 	var indices []int
 	indices, hypotheses = introduceList(proof.ResultFormulas().At(0), hypotheses)
-	name := "(" + epsilon.Instantiate("goeland_T", defaultInhabitant(proof.AppliedOn()), proof.TermGenerated()) + ")"
+	name := "(" + epsilon.InstantiateOf("goeland_T", inhabitant, quantifiedType(proof.AppliedOn()), proof.TermGenerated()) + ")"
 	resultingString := fmt.Sprintf(format, introName(target), name, introNames(indices))
 	return resultingString, []Lib.List[AST.Form]{hypotheses}
 }
@@ -497,8 +497,8 @@ func getConstantName(x Lib.Either[AST.Ty, AST.Term]) string {
 	return ""
 }
 
-/* defaultInhabitant names the witness of a gamma step whose variable occurs nowhere in the body, an element of the variable's TFF type when it has one. */
-func defaultInhabitant(form AST.Form) string {
+/* quantifiedType gives the type of the variable a gamma step instantiates, $i when it cannot tell. */
+func quantifiedType(form AST.Form) AST.Ty {
 	var vars Lib.List[AST.TypedVar]
 	switch f := form.(type) {
 	case AST.All:
@@ -509,9 +509,15 @@ func defaultInhabitant(form AST.Form) string {
 		}
 	}
 	if vars.Len() > 0 {
-		if c, ok := vars.At(0).GetTy().(AST.TyConstr); ok && c.Args().Empty() && !strings.HasPrefix(c.Symbol(), "$") {
-			return inhabitantOf(c.Symbol())
-		}
+		return vars.At(0).GetTy()
+	}
+	return AST.TIndividual()
+}
+
+/* inhabitant names the witness of an instance of type ty the proof cannot print, an element of ty when it is a TFF type. */
+func inhabitant(ty AST.Ty) string {
+	if c, ok := ty.(AST.TyConstr); ok && c.Args().Empty() && !strings.HasPrefix(c.Symbol(), "$") {
+		return inhabitantOf(c.Symbol())
 	}
 	return "goeland_I"
 }
