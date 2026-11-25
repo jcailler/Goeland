@@ -91,6 +91,9 @@ func (op *option[T]) init(
 	}
 }
 
+// Set by -noeq and -cc, read by -cc_reintro, which comes after them.
+var equalityDisabled, plainCCChosen bool
+
 func addOption(op optionable) {
 	options = append(options, op)
 }
@@ -227,12 +230,14 @@ func buildOptions() {
 		"Enables deduction modulo theory",
 		func(bool) { dmt.InitPlugin() },
 		func(dmt bool) { Glob.SetPlugin("dmt", dmt) })
+	// -cc_reintro, the default, steps aside when -noeq, -cc or -dmt is given.
 	(&option[bool]{}).init(
 		"noeq",
 		false,
 		"Disables equality",
 		func(bool) {},
 		func(noeq bool) {
+			equalityDisabled = noeq
 			if !noeq {
 				equality.Enable()
 			}
@@ -241,15 +246,24 @@ func buildOptions() {
 		"cc",
 		false,
 		"Decides the ground fragment with congruence closure before falling back to superposition",
-		func(bool) { cc.Enable() },
+		func(bool) {
+			plainCCChosen = true
+			cc.Enable()
+		},
 		func(bool) {})
 	(&option[bool]{}).init(
 		"cc_reintro",
-		false,
+		true,
 		"Reasons on equality with congruence closure alone during the search, and "+
-			"keeps superposition for the reintroduction points",
-		func(bool) { cc.EnableSuperpositionAtReintroduction() },
-		func(bool) {})
+			"keeps superposition for the reintroduction points (default; -cc_reintro=false "+
+			"puts superposition back into the search)",
+		func(bool) {},
+		func(on bool) {
+			// Not under -dmt: on bug_75-18 the pair reaches 2 GB against 0.35 GB.
+			if on && !equalityDisabled && !plainCCChosen && !Glob.IsLoaded("dmt") {
+				cc.EnableSuperpositionAtReintroduction()
+			}
+		})
 	(&option[bool]{}).init(
 		"type_proof",
 		false,
