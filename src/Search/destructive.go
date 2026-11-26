@@ -1285,7 +1285,8 @@ func (ds *destructiveSearch) manageAlphaRules(fatherId uint64, state State, c Co
 	debug(Lib.MkLazy(func() string { return fmt.Sprintf("Rule applied on : %s", hdf.ToString()) }))
 	state.SetAlpha(state.GetAlpha()[1:])
 	resultForms := ApplyAlphaRules(hdf, &state)
-	state.SetLF(resultForms)
+	// The branch takes each result once, and only the proof keeps them all.
+	state.SetLF(Core.MakeEmptyFormAndTermsList().Merge(resultForms))
 
 	// Proof
 	state.SetCurrentProofFormula(hdf)

@@ -131,7 +131,8 @@ func applyAlphaRule(state Search.State, indiceForm int, fatherId uint64, c Searc
 
 	state.SetAlpha(append(state.GetAlpha()[:indiceForm], state.GetAlpha()[indiceForm+1:]...))
 	result_forms := Search.ApplyAlphaRules(hdf, &state)
-	state.SetLF(result_forms)
+	// The branch takes each result once, and only the proof keeps them all.
+	state.SetLF(Core.MakeEmptyFormAndTermsList().Merge(result_forms))
 
 	state.SetCurrentProofFormula(hdf)
 	id_children := Glob.IncrCptNode()

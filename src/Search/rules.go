@@ -236,7 +236,7 @@ func setStateRules(state *State, name string, forms ...string) {
 * Datas :
 * 	fnt : a formula to which a alpha rule will be applied
 * Result :
-*	a formula list (conjunction)
+*	a formula list (conjunction), duplicates included, as the Rocq lemmas behind a proof step introduce one hypothesis per result
 **/
 func ApplyAlphaRules(fnt Core.FormAndTerms, state *State) Core.FormAndTermsList {
 	var result Core.FormAndTermsList
@@ -280,7 +280,7 @@ func applyAlphaNotNotRule(
 ) Core.FormAndTermsList {
 	setStateRules(state, "ALPHA", "NOT", "NOT")
 
-	result = result.AppendIfNotContains(Core.MakeFormAndTerm(formWithoutNot.GetForm(), terms))
+	result = result.Append(Core.MakeFormAndTerm(formWithoutNot.GetForm(), terms))
 
 	return result
 }
@@ -294,7 +294,7 @@ func applyAlphaNotOrRule(
 	setStateRules(state, "ALPHA", "NOT", "OR")
 
 	for i := range formWithoutNot.GetChildFormulas().GetSlice() {
-		result = result.AppendIfNotContains(
+		result = result.Append(
 			Core.MakeFormAndTerm(AST.MakerNot(formWithoutNot.GetChildFormulas().At(i)), terms),
 		)
 	}
@@ -310,8 +310,8 @@ func applyAlphaNotImpRule(
 ) Core.FormAndTermsList {
 	setStateRules(state, "ALPHA", "NOT", "IMPLY")
 
-	result = result.AppendIfNotContains(Core.MakeFormAndTerm(formWithoutNot.GetF1(), terms))
-	result = result.AppendIfNotContains(Core.MakeFormAndTerm(AST.MakerNot(formWithoutNot.GetF2()), terms))
+	result = result.Append(Core.MakeFormAndTerm(formWithoutNot.GetF1(), terms))
+	result = result.Append(Core.MakeFormAndTerm(AST.MakerNot(formWithoutNot.GetF2()), terms))
 
 	return result
 }
@@ -325,7 +325,7 @@ func applyAlphaAndRule(
 	setStateRules(state, "ALPHA", "AND")
 
 	for i := range formTyped.GetChildFormulas().GetSlice() {
-		result = result.AppendIfNotContains(
+		result = result.Append(
 			Core.MakeFormAndTerm(formTyped.GetChildFormulas().At(i), terms),
 		)
 	}
