@@ -564,14 +564,14 @@ func (ds *destructiveSearch) waitFather(father_id uint64, st State, c Communicat
 					subst = answer_father.getSubstForChildren().AddFormulas(subst_sent.GetForm())
 				}
 			}
+			// Only the closings of the father's pick go up, and the state keeps them all for its next picks.
 			unifier := st.GetGlobUnifier()
-			unifier.PruneUncompatibleSubstitutions(subst.GetSubst())
+			unifier.KeepClosingsOf(subst.GetSubst(), st.GetMM())
 			if unifier.IsEmpty() {
 				unifier.AddSubstitutions(Lib.NewList[Unif.MixedSubstitution](), Lib.NewList[Unif.MixedSubstitution]())
 			}
-			st.SetGlobUnifier(unifier)
 			st.SetSubstsFound([]Core.SubstAndForm{subst})
-			ds.sendSubToFather(c, true, true, father_id, st, given_substs, node_id, original_node_id, meta_to_reintroduce)
+			ds.sendSubToFatherWithUnifier(c, true, true, father_id, st, unifier, given_substs, node_id, original_node_id, meta_to_reintroduce)
 		} else {
 
 			// A substitution is chosen. As free variables are kept inside the terms, we need to apply the substitution on the code tree

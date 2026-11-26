@@ -81,3 +81,73 @@ func TestFatherMergeDropsANodesHiddenMeta(t *testing.T) {
 		t.Fatalf("X lost the value the proof reads")
 	}
 }
+
+// A leaf closes in three ways, X |-> Y, Y |-> a and Y |-> b, on metavariables of its mother, and keeps one group per closing.
+func threeClosings() (Core.Unifier, AST.Meta, AST.Meta, Lib.Set[AST.Meta]) {
+	x := AST.MakerMeta("X", 1, AST.TIndividual())
+	y := AST.MakerMeta("Y", 2, AST.TIndividual())
+	mm := Lib.EmptySet[AST.Meta]().Add(x).Add(y)
+
+	u := Core.MakeUnifier()
+	for _, s := range []Lib.List[Unif.MixedSubstitution]{
+		mixed([2]any{x, y}),
+		mixed([2]any{y, fn("a")}),
+		mixed([2]any{y, fn("b")}),
+	} {
+		u.AddSubstitutions(s, s)
+	}
+	return u, x, y, mm
+}
+
+// The father picks Y |-> a, and X |-> Y, compatible with it but another closing, does not go up with it.
+func TestOnlyThePickedClosingGoesUp(t *testing.T) {
+	AST.Init()
+	Glob.SetProof(true)
+	defer Glob.SetProof(false)
+
+	u, x, y, mm := threeClosings()
+	u.KeepClosingsOf(mixed([2]any{y, fn("a")}), mm)
+
+	got := u.GetUnifier()
+	if v, ok := bound(t, got, y); !ok || !v.Equals(fn("a")) {
+		t.Fatalf("the picked closing Y |-> a is not the unifier sent up")
+	}
+	if _, ok := bound(t, got, x); ok {
+		t.Fatalf("X is bound although the picked closing leaves it free")
+	}
+}
+
+// After a backtrack the father picks Y |-> b, which the first pick must not have dropped from the node's unifier.
+func TestAnotherPickFindsItsClosing(t *testing.T) {
+	AST.Init()
+	Glob.SetProof(true)
+	defer Glob.SetProof(false)
+
+	full, _, y, mm := threeClosings()
+
+	first := full.Copy()
+	first.KeepClosingsOf(mixed([2]any{y, fn("a")}), mm)
+
+	second := full.Copy()
+	second.KeepClosingsOf(mixed([2]any{y, fn("b")}), mm)
+	if v, ok := bound(t, second.GetUnifier(), y); !ok || !v.Equals(fn("b")) {
+		t.Fatalf("the second pick Y |-> b lost its closing")
+	}
+}
+
+// Without an exact match the compatible groups are kept, as before.
+func TestNoExactClosingFallsBackOnCompatibleOnes(t *testing.T) {
+	AST.Init()
+	Glob.SetProof(true)
+	defer Glob.SetProof(false)
+
+	u, x, y, mm := threeClosings()
+	u.KeepClosingsOf(mixed([2]any{y, fn("c")}), mm)
+
+	if u.IsEmpty() {
+		t.Fatal("no group kept, the compatible closing X |-> Y was dropped")
+	}
+	if v, ok := bound(t, u.GetUnifier(), x); !ok || !v.Equals(y) {
+		t.Fatalf("the compatible closing X |-> Y should be the one left")
+	}
+}
