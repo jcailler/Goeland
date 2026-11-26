@@ -442,3 +442,47 @@ func TestConstaintes9(t *testing.T) {
 		}
 	*/
 }
+
+func h2(l, r AST.Term) AST.Term {
+	return AST.MakerFun(h_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](l, r))
+}
+
+// Rewriting h(c, X) with h(A, B) = h(B, A), then back with a copy of it, cannot be ordered (SET874+1).
+func TestCommutativityBackAndForthIsRefused(t *testing.T) {
+	a1, b1 := AST.MakerMeta("A", -1, AST.TIndividual()), AST.MakerMeta("B", -1, AST.TIndividual())
+	a2, b2 := AST.MakerMeta("A", -1, AST.TIndividual()), AST.MakerMeta("B", -1, AST.TIndividual())
+	m := AST.MakerMeta("X", -1, AST.TIndividual())
+
+	cs := makeEmptyConstraintStruct()
+	for i, step := range []Constraint{
+		MakeConstraint(PREC, eqStruct.MakeTermPair(h2(b1, a1), h2(a1, b1))),
+		MakeConstraint(EQ, eqStruct.MakeTermPair(h2(a1, b1), h2(c, m))),
+		MakeConstraint(PREC, eqStruct.MakeTermPair(h2(b2, a2), h2(a2, b2))),
+	} {
+		if !cs.appendIfConsistant(step) {
+			t.Fatalf("step %d (%s) refused", i, step.toString())
+		}
+	}
+	if cs.appendIfConsistant(MakeConstraint(EQ, eqStruct.MakeTermPair(h2(a2, b2), h2(m, c)))) {
+		t.Fatalf("rewriting h(X, c) back into h(c, X) accepted: %s", cs.toString())
+	}
+}
+
+// The two copies used the same way are accepted.
+func TestCommutativityTwiceTheSameWayIsAccepted(t *testing.T) {
+	a1, b1 := AST.MakerMeta("A", -1, AST.TIndividual()), AST.MakerMeta("B", -1, AST.TIndividual())
+	a2, b2 := AST.MakerMeta("A", -1, AST.TIndividual()), AST.MakerMeta("B", -1, AST.TIndividual())
+	m := AST.MakerMeta("X", -1, AST.TIndividual())
+
+	cs := makeEmptyConstraintStruct()
+	for i, step := range []Constraint{
+		MakeConstraint(PREC, eqStruct.MakeTermPair(h2(b1, a1), h2(a1, b1))),
+		MakeConstraint(EQ, eqStruct.MakeTermPair(h2(a1, b1), h2(c, m))),
+		MakeConstraint(PREC, eqStruct.MakeTermPair(h2(b2, a2), h2(a2, b2))),
+		MakeConstraint(EQ, eqStruct.MakeTermPair(h2(a2, b2), h2(c, m))),
+	} {
+		if !cs.appendIfConsistant(step) {
+			t.Fatalf("step %d (%s) refused", i, step.toString())
+		}
+	}
+}

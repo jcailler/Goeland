@@ -146,3 +146,39 @@ func (cl ConstraintList) checkConstraintList() bool {
 
 	return true
 }
+
+/* acyclicUnder reports whether, once s is applied, no chain of ordering constraints t ≺ … ≺ t remains, as no ordering satisfies one. */
+func (cl ConstraintList) acyclicUnder(s Unif.Substitutions) bool {
+	orderings := ConstraintList{}
+	for _, c := range cl {
+		if c.getCType() == PREC {
+			applied := c.copy()
+			applied.applySubstitution(s)
+			orderings = append(orderings, applied)
+		}
+	}
+	for _, o := range orderings {
+		visited := Lib.NewList[AST.Term]()
+		if orderings.leadsTo(o.getTP().GetT2(), o.getTP().GetT1(), &visited) {
+			return false
+		}
+	}
+	return true
+}
+
+/* leadsTo reports whether from is to, or a chain of ordering constraints goes up from from to to. */
+func (cl ConstraintList) leadsTo(from, to AST.Term, visited *Lib.List[AST.Term]) bool {
+	if from.Equals(to) {
+		return true
+	}
+	if visited.Contains(from, AST.TermEquals) {
+		return false
+	}
+	visited.Append(from)
+	for _, c := range cl {
+		if c.getTP().GetT1().Equals(from) && cl.leadsTo(c.getTP().GetT2(), to, visited) {
+			return true
+		}
+	}
+	return false
+}

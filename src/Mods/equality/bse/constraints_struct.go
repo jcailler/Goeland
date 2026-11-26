@@ -137,7 +137,7 @@ func (cs *ConstraintStruct) isConsistantWith(c Constraint) bool {
 
 		// If not comparale, check conflict with other constraints
 		new_prec := append(cs.getPrec().Copy(), c)
-		if new_prec.checkConstraintList() {
+		if new_prec.checkConstraintList() && new_prec.acyclicUnder(cs.getSubst()) {
 			cs.setPrec(new_prec)
 			cs.addAllConstraints(c)
 			return true
@@ -189,7 +189,7 @@ func (cs *ConstraintStruct) isConsistantWith(c Constraint) bool {
 
 		// Apply new global subst to prec
 		debug(Lib.MkLazy(func() string { return "Check if consistant with the whole cl" }))
-		if !cs.getPrec().isConsistantWithSubst(subst_all) {
+		if !cs.getPrec().isConsistantWithSubst(subst_all) || !cs.getPrec().acyclicUnder(subst_all) {
 			debug(Lib.MkLazy(func() string { return "Not consistant with the whole cl" }))
 			return false
 		}
