@@ -160,6 +160,35 @@ func (u *Unifier) PruneUncompatibleSubstitutions(subst substitutions) {
 	u.localUnifiers = res
 }
 
+/* KeepClosingsOf keeps the groups of the closing the father picked, those binding the metavariables it sees as subst does, or else the groups compatible with subst. */
+func (u *Unifier) KeepClosingsOf(subst substitutions, mm Lib.Set[AST.Meta]) {
+	if !Glob.GetProof() {
+		return
+	}
+	visible := mm.Union(GetMetaFromSubst(subst))
+	res := make([]Glob.Pair[substitutions, []substitutions], 0)
+	for _, p := range u.localUnifiers {
+		if sameBindingsOn(p.Fst, subst, visible) {
+			res = append(res, p)
+		}
+	}
+	if len(res) > 0 {
+		u.localUnifiers = res
+		return
+	}
+	u.PruneUncompatibleSubstitutions(subst)
+}
+
+/* sameBindingsOn tells whether two substitutions bind the metavariables of visible to the same terms. */
+func sameBindingsOn(a, b substitutions, visible Lib.Set[AST.Meta]) bool {
+	onVisible := func(binding Unif.MixedSubstitution) bool {
+		sub, ok := binding.Substitution().(Lib.Some[Unif.Substitution])
+		return ok && visible.Contains(sub.Val.Key())
+	}
+	ra, rb := a.Filter(onVisible), b.Filter(onVisible)
+	return ra.Len() == rb.Len() && !ra.Any(func(x Unif.MixedSubstitution) bool { return !Lib.ListMem(x, rb) })
+}
+
 func (u Unifier) IsEmpty() bool {
 	return len(u.localUnifiers) == 0
 }

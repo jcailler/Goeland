@@ -190,6 +190,11 @@ func sendForbiddenToChildren(children []Communication, s Lib.List[Lib.List[Unif.
 
 /* Send a subst to father. Return true if the process is supposed to die after */
 func (ds *destructiveSearch) sendSubToFather(c Communication, closed, need_answer bool, father_id uint64, st State, given_substs []Core.SubstAndForm, node_id int, original_node_id int, meta_to_reintroduce []int) {
+	ds.sendSubToFatherWithUnifier(c, closed, need_answer, father_id, st, st.GetGlobUnifier(), given_substs, node_id, original_node_id, meta_to_reintroduce)
+}
+
+/* sendSubToFatherWithUnifier sends unifier up instead of the state's own, which keeps every closing for the father's next picks. */
+func (ds *destructiveSearch) sendSubToFatherWithUnifier(c Communication, closed, need_answer bool, father_id uint64, st State, unifier Core.Unifier, given_substs []Core.SubstAndForm, node_id int, original_node_id int, meta_to_reintroduce []int) {
 	subst_for_father := Core.RemoveEmptySubstFromSubstAndFormList(st.GetSubstsFound())
 	debug(
 		Lib.MkLazy(func() string {
@@ -233,7 +238,7 @@ func (ds *destructiveSearch) sendSubToFather(c Communication, closed, need_answe
 		Core.MakeEmptySubstAndForm(),
 		Core.CopySubstAndFormList(subst_for_father),
 		Lib.NewList[Lib.List[Unif.MixedSubstitution]](),
-		st.GetProof(), node_id, original_node_id, st.GetGlobUnifier()}:
+		st.GetProof(), node_id, original_node_id, unifier}:
 		if need_answer {
 			ds.waitFather(father_id, st, c, Core.FusionSubstAndFormListWithoutDouble(subst_for_father, given_substs), node_id, original_node_id, []int{}, meta_to_reintroduce)
 		} else {
