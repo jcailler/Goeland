@@ -427,6 +427,15 @@ func RetrieveUninstantiatedMetaFromProof(proofStruct TableauxProof) Lib.Set[AST.
 	return res
 }
 
+/* applyKeepingPositions applies a substitution to a proof step's result formulas and keeps one per result, even when two become equal. */
+func applyKeepingPositions(s Lib.List[Unif.MixedSubstitution], lf Core.FormAndTermsList) Core.FormAndTermsList {
+	res := Core.MakeEmptyFormAndTermsList()
+	for _, f := range lf {
+		res = res.Append(Core.ApplySubstitutionsOnFormAndTerms(s, f))
+	}
+	return res
+}
+
 /* Apply subst on a proof tree */
 func ApplySubstitutionOnProofList(s Lib.List[Unif.MixedSubstitution], proof_list TableauxProof) TableauxProof {
 	new_proof_list := TableauxProof{}
@@ -438,10 +447,7 @@ func ApplySubstitutionOnProofList(s Lib.List[Unif.MixedSubstitution], proof_list
 		for _, f := range p.GetResultFormulas() {
 			new_result_formulas = append(
 				new_result_formulas,
-				MakeIntFormAndTermsList(
-					f.GetI(),
-					Core.ApplySubstitutionsOnFormAndTermsList(s, f.GetFL()),
-				),
+				MakeIntFormAndTermsList(f.GetI(), applyKeepingPositions(s, f.GetFL())),
 			)
 		}
 		p.SetResultFormulasProof(new_result_formulas)
