@@ -54,6 +54,8 @@ var desko_delta StrategyRule
 type proof_node struct {
 	proof Search.IProof
 	child int
+	// The formulas the original proof's rules were applied on above this node, which a replay gives back to its other children.
+	above Lib.List[AST.Form]
 }
 
 /* introduction records which rule introduced a formula of the context, matched by the formula and its occurrence, so that desko_inner replays that rule after a delta. */
@@ -62,9 +64,16 @@ type introduction struct {
 	node proof_node
 }
 
+/* proof_info holds the context, the introductions of its formulas and above, the branch of the original proof down to the current node, searched with Equals. */
 type proof_info struct {
 	ctx               Lib.List[AST.Form]
 	form_introduction []introduction
+	above             Lib.List[AST.Form]
+}
+
+// below gives a fresh branch for the children of a rule applied on form, which siblings never share.
+func below(above Lib.List[AST.Form], form AST.Form) Lib.List[AST.Form] {
+	return Lib.MkListV(append(append([]AST.Form{}, above.GetSlice()...), form)...)
 }
 
 /* introduction_of gives the position of the earliest entry introducing form
@@ -79,7 +88,7 @@ func (info proof_info) introduction_of(form AST.Form, taken map[int]bool) int {
 	return -1
 }
 
-type StrategyRule func(*GS3Sequent, Search.IProof, branch_checker, proof_info)
+type StrategyRule func(*GS3Sequent, Search.IProof, proof_info)
 
 func InitDebugger() {
 	debug = Glob.CreateDebugger(label)
@@ -96,7 +105,7 @@ var MakeDeskolemizedProof = func(proof Search.IProof) *GS3Sequent {
 	}
 
 	root := new(GS3Sequent)
-	deskolemize_proof(root, proof, precompute_branch_checker(proof), empty_proof_info())
+	deskolemize_proof(root, proof, empty_proof_info())
 	return root
 }
 
@@ -104,19 +113,19 @@ func empty_proof_info() proof_info {
 	return proof_info{
 		ctx:               Lib.NewList[AST.Form](),
 		form_introduction: []introduction{},
+		above:             Lib.NewList[AST.Form](),
 	}
 }
 
 func copy_proof_info(info proof_info) proof_info {
 	intros := make([]introduction, len(info.form_introduction))
 	copy(intros, info.form_introduction)
-	return proof_info{ctx: Lib.ListCpy(info.ctx), form_introduction: intros}
+	return proof_info{ctx: Lib.ListCpy(info.ctx), form_introduction: intros, above: info.above}
 }
 
 func deskolemize_proof(
 	node *GS3Sequent,
 	proof Search.IProof,
-	is_on_branch branch_checker,
 	info proof_info,
 ) {
 	switch Search.KindOfRule(proof.RuleApplied()) {
@@ -124,19 +133,26 @@ func deskolemize_proof(
 		node.appliedOn = proof.AppliedOn()
 		node.rule = proof.RuleApplied()
 	case Search.KindAlpha, Search.KindBeta, Search.KindGamma, Search.KindRew:
-		gen_replay(node, proof, is_on_branch, info)
+		gen_replay(node, proof, info)
 	case Search.KindDelta:
-		desko_delta(node, proof, is_on_branch, info)
+		desko_delta(node, proof, info)
 	case Search.KindStructural:
 		if proof.RuleApplied() == Search.RuleReintro {
-			deskolemize_proof(node, proof.Children().At(0), is_on_branch, info)
+			info.above = below(info.above, proof.AppliedOn())
+			deskolemize_proof(node, proof.Children().At(0), info)
 		} else {
 			raise_anomaly("Tableaux proofs should have no structural rules")
 		}
 	}
 }
 
-func gen_apply_rule(node *GS3Sequent, proof Search.IProof, info proof_info) []proof_info {
+/* gen_apply_rule applies proof's rule to node, whose children get above, the original branch above the rule, extended with the formula the rule applies on. */
+func gen_apply_rule(
+	node *GS3Sequent,
+	proof Search.IProof,
+	info proof_info,
+	above Lib.List[AST.Form],
+) []proof_info {
 	node.children = Lib.NewList[*GS3Sequent]()
 	node.appliedOn = proof.AppliedOn()
 	node.formsGenerated = proof.ResultFormulas()
@@ -146,11 +162,12 @@ func gen_apply_rule(node *GS3Sequent, proof Search.IProof, info proof_info) []pr
 	child_infos := []proof_info{}
 	for i := range proof.Children().GetSlice() {
 		child_info := copy_proof_info(info)
+		child_info.above = below(above, proof.AppliedOn())
 		child_info.ctx.Append(node.formsGenerated.At(i).GetSlice()...)
 		for _, f := range node.formsGenerated.At(i).GetSlice() {
 			child_info.form_introduction = append(
 				child_info.form_introduction,
-				introduction{form: f, node: proof_node{proof: proof, child: i}},
+				introduction{form: f, node: proof_node{proof: proof, child: i, above: above}},
 			)
 		}
 		child := new(GS3Sequent)
@@ -163,17 +180,16 @@ func gen_apply_rule(node *GS3Sequent, proof Search.IProof, info proof_info) []pr
 func gen_replay(
 	node *GS3Sequent,
 	proof Search.IProof,
-	is_on_branch branch_checker,
 	info proof_info,
 ) {
-	infos := gen_apply_rule(node, proof, info)
+	infos := gen_apply_rule(node, proof, info, info.above)
 
 	if len(infos) != node.Children().Len() {
 		raise_anomaly("translated rule does not have the same number of children")
 	}
 
 	for i, child_proof := range proof.Children().GetSlice() {
-		deskolemize_proof(node.children.At(i), child_proof, is_on_branch, infos[i])
+		deskolemize_proof(node.children.At(i), child_proof, infos[i])
 	}
 }
 
@@ -194,7 +210,6 @@ func gen_weaken(
 func desko_inner(
 	node *GS3Sequent,
 	proof Search.IProof,
-	is_on_branch branch_checker,
 	info proof_info,
 ) {
 	var tm AST.Term
@@ -203,14 +218,14 @@ func desko_inner(
 		switch term := t.Val.(type) {
 		case Lib.Left[AST.Ty, AST.Term]:
 			// Shortcut: Skolemized types do not have to be deskolemized.
-			gen_replay(node, proof, is_on_branch, info)
+			gen_replay(node, proof, info)
 		case Lib.Right[AST.Ty, AST.Term]:
 			tm = term.Val
 		}
 
 	case Lib.None[Lib.Either[AST.Ty, AST.Term]]:
 		// Shortcut: as it doesn't appear in the proof, we don't care about this step
-		gen_replay(node, proof, is_on_branch, info)
+		gen_replay(node, proof, info)
 		return
 	}
 
@@ -246,7 +261,8 @@ func desko_inner(
 			Lib.MkLazy(func() string {
 				return "Result formula found in the tree, skipping rule..."
 			}))
-		deskolemize_proof(node, proof.Children().At(0), is_on_branch, info)
+		info.above = below(info.above, proof.AppliedOn())
+		deskolemize_proof(node, proof.Children().At(0), info)
 		return
 	}
 
@@ -261,7 +277,7 @@ func desko_inner(
 		taken[position] = true
 		introduced := info.form_introduction[position].node
 		comes_from := introduced.proof.AppliedOn()
-		if is_on_branch(sko_symbol, comes_from) {
+		if Lib.ListMem(comes_from, info.above) {
 			to_replay.Append(introduced)
 		}
 		node = gen_weaken(node, Lib.MkNone[Lib.Either[AST.Ty, AST.Term]](), form)
@@ -297,23 +313,25 @@ func desko_inner(
 	info.form_introduction = kept
 
 	// Step 2: apply the Skolemization rule
-	infos := gen_apply_rule(node, proof, info)
+	infos := gen_apply_rule(node, proof, info, info.above)
 	info = infos[0]
 	node = node.children.At(0)
+	continuing := info.above
 
-	// Step 3: replay only the stuff coming from the same branch
+	// Step 3: replay only the stuff coming from the same branch, the other children of a replayed rule going on from that rule's branch.
 	for _, n := range to_replay.GetSlice() {
-		infos := gen_apply_rule(node, n.proof, info)
+		infos := gen_apply_rule(node, n.proof, info, n.above)
 		for i, child_proof := range n.proof.Children().GetSlice() {
 			if i != n.child {
-				deskolemize_proof(node.children.At(i), child_proof, is_on_branch, infos[i])
+				deskolemize_proof(node.children.At(i), child_proof, infos[i])
 			}
 		}
 		info = infos[n.child]
+		info.above = continuing
 		node = node.children.At(n.child)
 	}
 
-	deskolemize_proof(node, proof.Children().At(0), is_on_branch, info)
+	deskolemize_proof(node, proof.Children().At(0), info)
 }
 
 func get_forms_in_ctx_with_symbol(info proof_info, symb AST.Id) Lib.List[AST.Form] {
