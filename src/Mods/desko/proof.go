@@ -56,9 +56,27 @@ type proof_node struct {
 	child int
 }
 
+/* introduction records which rule introduced a formula of the context, matched by the formula and its occurrence, so that desko_inner replays that rule after a delta. */
+type introduction struct {
+	form AST.Form
+	node proof_node
+}
+
 type proof_info struct {
 	ctx               Lib.List[AST.Form]
-	form_introduction map[int]proof_node
+	form_introduction []introduction
+}
+
+/* introduction_of gives the position of the earliest entry introducing form
+that is not in taken. */
+func (info proof_info) introduction_of(form AST.Form, taken map[int]bool) int {
+	for i, intro := range info.form_introduction {
+		if !taken[i] && intro.form.Equals(form) {
+			return i
+		}
+	}
+	raise_anomaly(fmt.Sprintf("No rule introduced %s on this branch", form.ToString()))
+	return -1
 }
 
 type StrategyRule func(*GS3Sequent, Search.IProof, branch_checker, proof_info)
@@ -85,16 +103,14 @@ var MakeDeskolemizedProof = func(proof Search.IProof) *GS3Sequent {
 func empty_proof_info() proof_info {
 	return proof_info{
 		ctx:               Lib.NewList[AST.Form](),
-		form_introduction: make(map[int]proof_node),
+		form_introduction: []introduction{},
 	}
 }
 
 func copy_proof_info(info proof_info) proof_info {
-	nmap := make(map[int]proof_node)
-	for k, v := range info.form_introduction {
-		nmap[k] = v
-	}
-	return proof_info{ctx: Lib.ListCpy(info.ctx), form_introduction: nmap}
+	intros := make([]introduction, len(info.form_introduction))
+	copy(intros, info.form_introduction)
+	return proof_info{ctx: Lib.ListCpy(info.ctx), form_introduction: intros}
 }
 
 func deskolemize_proof(
@@ -132,7 +148,10 @@ func gen_apply_rule(node *GS3Sequent, proof Search.IProof, info proof_info) []pr
 		child_info := copy_proof_info(info)
 		child_info.ctx.Append(node.formsGenerated.At(i).GetSlice()...)
 		for _, f := range node.formsGenerated.At(i).GetSlice() {
-			child_info.form_introduction[f.GetIndex()] = proof_node{proof: proof, child: i}
+			child_info.form_introduction = append(
+				child_info.form_introduction,
+				introduction{form: f, node: proof_node{proof: proof, child: i}},
+			)
 		}
 		child := new(GS3Sequent)
 		node.children.Append(child)
@@ -236,18 +255,18 @@ func desko_inner(
 	// We must delay the weakening of terms as we first have to remove all the formulas
 	// containing a term before weakening it.
 	term_delayed_weakening := []Lib.Option[Lib.Either[AST.Ty, AST.Term]]{}
+	taken := make(map[int]bool)
 	for _, form := range forms_to_weaken.GetSlice() {
-		comes_from := info.form_introduction[form.GetIndex()].proof.AppliedOn()
+		position := info.introduction_of(form, taken)
+		taken[position] = true
+		introduced := info.form_introduction[position].node
+		comes_from := introduced.proof.AppliedOn()
 		if is_on_branch(sko_symbol, comes_from) {
-			to_replay.Append(info.form_introduction[form.GetIndex()])
+			to_replay.Append(introduced)
 		}
 		node = gen_weaken(node, Lib.MkNone[Lib.Either[AST.Ty, AST.Term]](), form)
-		if Search.KindOfRule(info.form_introduction[form.GetIndex()].proof.RuleApplied()) ==
-			Search.KindDelta {
-			term_delayed_weakening = append(
-				term_delayed_weakening,
-				info.form_introduction[form.GetIndex()].proof.TermGenerated(),
-			)
+		if Search.KindOfRule(introduced.proof.RuleApplied()) == Search.KindDelta {
+			term_delayed_weakening = append(term_delayed_weakening, introduced.proof.TermGenerated())
 		}
 	}
 	for _, delayed := range term_delayed_weakening {
@@ -269,6 +288,13 @@ func desko_inner(
 	info.ctx = info.ctx.Filter(func(f AST.Form) bool {
 		return !(Lib.ListMem(f, forms_to_weaken))
 	})
+	kept := []introduction{}
+	for i, intro := range info.form_introduction {
+		if !taken[i] {
+			kept = append(kept, intro)
+		}
+	}
+	info.form_introduction = kept
 
 	// Step 2: apply the Skolemization rule
 	infos := gen_apply_rule(node, proof, info)
