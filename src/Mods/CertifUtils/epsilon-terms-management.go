@@ -90,6 +90,16 @@ func (e Epsilon) Introduced(tm Lib.Either[AST.Ty, AST.Term]) bool {
 	return false
 }
 
+/* Forget takes back a Skolem term the proof has cleared, which later steps print as the default, as before its introduction. */
+func (e *Epsilon) Forget(tm Lib.Either[AST.Ty, AST.Term]) {
+	switch t := tm.(type) {
+	case Lib.Left[AST.Ty, AST.Term]:
+		e.tys = e.tys.Filter(func(p Lib.Pair[AST.Ty, AST.Ty]) bool { return !p.Fst.Equals(t.Val) })
+	case Lib.Right[AST.Ty, AST.Term]:
+		e.tms = e.tms.Filter(func(p Lib.Pair[AST.Term, AST.Term]) bool { return !p.Fst.Equals(t.Val) })
+	}
+}
+
 func (e Epsilon) Copy() Epsilon {
 	return Epsilon{
 		tms:     e.tms.Clone(),

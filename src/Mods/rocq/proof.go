@@ -269,6 +269,7 @@ func makeStep(
 					"clear %s.",
 					getConstantName(tm.Val),
 				)
+				epsilon.Forget(tm.Val)
 			}
 		case Lib.None[Lib.Either[AST.Ty, AST.Term]]:
 			resultingString, childrenHypotheses = cleanHypotheses(hypotheses, proof.AppliedOn())
