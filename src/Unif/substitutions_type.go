@@ -229,12 +229,26 @@ func HasSubst(s Substitutions, m AST.Meta) bool {
 }
 
 /*** Occur check ***/
-/* An invalid occur-check happens if the same meta-variable as the key is found in the value. */
+/* An invalid occur-check happens if the meta-variable of the key is found inside a function in the value; X |-> X is the identity. */
 func OccurCheckValid(key AST.Meta, val AST.Term) bool {
-	if val.IsFun() && isRecursive(val, key) || key.Equals(val) {
-		return false
+	return !(val.IsFun() && isRecursive(val, key))
+}
+
+/* isFailureMarker recognises the binding Failure is made of, which is not an identity to drop. */
+func isFailureMarker(key AST.Meta) bool {
+	return key.Equals(AST.MakeEmptyMeta())
+}
+
+/* withoutIdentities removes the bindings X |-> X, which constrain nothing. */
+func withoutIdentities(s Substitutions) Substitutions {
+	res := Substitutions{}
+	for _, binding := range s {
+		key, value := binding.Get()
+		if !key.Equals(value) {
+			res = append(res, binding)
+		}
 	}
-	return true
+	return res
 }
 
 /* Checks if the substitution is of type (X, f(X)). */
@@ -273,6 +287,15 @@ func Eliminate(s *Substitutions) {
 
 	for has_changed {
 		has_changed = false
+
+		for _, binding := range *s {
+			if isFailureMarker(binding.Key()) {
+				*s = Failure()
+				return
+			}
+		}
+		// { X |-> Y, Y |-> X } leaves Y |-> Y once rewritten: an identity, not a cycle.
+		*s = withoutIdentities(*s)
 
 		// For each element  (key, value) in the given substitution
 		for _, t := range *s {
