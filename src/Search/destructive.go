@@ -196,7 +196,7 @@ func (ds *destructiveSearch) chooseSubstitutionDestructive(subst_list []Core.Sub
 	saved_i := 0
 
 	// Choose either a subst that does not contain any meta from the parents, or a random one
-	for i < len(subst_list)-1 && !found {
+	for i <= len(subst_list)-1 && !found {
 		if !Core.ContainsMetaMother(subst_list[i].GetSubst(), mm) {
 			subst_found = subst_list[i]
 			saved_i = i

@@ -44,6 +44,7 @@ import (
 	"github.com/GoelandProver/Goeland/Core"
 	"github.com/GoelandProver/Goeland/Lib"
 	typing "github.com/GoelandProver/Goeland/Typing"
+	"github.com/GoelandProver/Goeland/Unif"
 )
 
 func TestMain(m *testing.M) {
@@ -371,6 +372,37 @@ func TestSyntaxicTransformationOnTypedFormula(t *testing.T) {
 			}
 		} else {
 			t.Errorf("Skolemization or instantiation failde.")
+		}
+	}
+}
+
+func closing(m AST.Meta, t AST.Term) Core.SubstAndForm {
+	return Core.MakeSubstAndForm(
+		Lib.MkListV(Unif.MkMixedFromSubst(Unif.MakeSubstitution(m, t))),
+		Lib.NewList[AST.Form](),
+	)
+}
+
+// A node prefers a substitution free of its ancestors' metas, even when it is the last of the list.
+func TestTheLastSubstitutionFreeOfAncestorsIsChosen(t *testing.T) {
+	AST.Init()
+	Core.InitDebugger()
+	Unif.InitDebugger()
+	i := AST.TIndividual()
+	inherited := AST.MakerMeta("X", -1, i)
+	local := AST.MakerMeta("Y", -1, i)
+	a := AST.MakerConst(AST.MakerId("a"))
+	mm := Lib.EmptySet[AST.Meta]().Add(inherited)
+
+	ds := &destructiveSearch{}
+	for run := 0; run < 50; run++ {
+		list := []Core.SubstAndForm{closing(inherited, a), closing(local, a)}
+		chosen, rest := ds.chooseSubstitutionDestructive(list, mm)
+		if Core.ContainsMetaMother(chosen.GetSubst(), mm) {
+			t.Fatalf("run %d: chose %s, which binds a metavariable of the ancestors", run, chosen.ToString())
+		}
+		if len(rest) != 1 {
+			t.Fatalf("run %d: %d substitutions kept for backtracking, want 1", run, len(rest))
 		}
 	}
 }
