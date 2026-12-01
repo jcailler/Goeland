@@ -175,3 +175,232 @@ func TestInstancesSharingAnIndexAreAllOnTheBranch(t *testing.T) {
 		t.Errorf("rules %v: the gamma rule on p(a) is not replayed after the delta", got)
 	}
 }
+
+// The rules from node down its first children, with the formulas they apply on.
+func applied_down(s *GS3Sequent) []string {
+	res := []string{}
+	for {
+		res = append(res, s.rule.ToString()+" "+s.appliedOn.ToString())
+		if s.children.Len() == 0 {
+			return res
+		}
+		s = s.children.At(0)
+	}
+}
+
+// replayed_other_child finds, on the first branch, the second application of
+// the beta rule on beta_on (the replay) and returns its other child.
+func replayed_other_child(root *GS3Sequent, beta_on AST.Form) *GS3Sequent {
+	seen := 0
+	for s := root; s.children.Len() > 0; s = s.children.At(0) {
+		if s.children.Len() > 1 && s.appliedOn.Equals(beta_on) {
+			seen++
+			if seen == 2 {
+				return s.children.At(1)
+			}
+		}
+	}
+	return nil
+}
+
+func closure() Search.IProof {
+	return fake_proof{
+		applied_on: AST.MakerTop(),
+		rule:       Search.RuleClosure,
+		results:    Lib.NewList[Lib.List[AST.Form]](),
+		term:       no_term(),
+		children:   Lib.NewList[Search.IProof](),
+	}
+}
+
+func delta(on AST.Form, sk AST.Term, result AST.Form, below Search.IProof) Search.IProof {
+	return fake_proof{
+		applied_on: on,
+		rule:       Search.RuleNotAll,
+		results:    Lib.MkListV(Lib.MkListV(result)),
+		term:       Lib.MkSome(Lib.MkRight[AST.Ty, AST.Term](sk)),
+		children:   Lib.MkListV(below),
+	}
+}
+
+// An equivalence p_equ_q: its first child gets first and goes on with left, its second child gets q and goes on with a step and second.
+func beta(first Lib.List[AST.Form], left, second Search.IProof) Search.IProof {
+	return fake_proof{
+		applied_on: pred("p_equ_q"),
+		rule:       Search.RuleEqu,
+		results:    Lib.MkListV(first, Lib.MkListV(pred("q"))),
+		term:       no_term(),
+		children:   Lib.MkListV(left, rule(pred("q"), Search.RuleNotNot, pred("q2"), second)),
+	}
+}
+
+// other_child_steps gives the steps of the other child of the beta replayed on the first branch.
+func other_child_steps(t *testing.T, proof Search.IProof) []string {
+	other := replayed_other_child(MakeDeskolemizedProof(proof), pred("p_equ_q"))
+	if other == nil {
+		t.Fatal("the beta rule is not replayed after the delta of d")
+	}
+	return applied_down(other)
+}
+
+// The other child of the beta replayed after the delta of d weakens r(g), introduced below the beta, and keeps the exclusive result of the delta of d.
+func TestTheOtherChildOfAReplayedBetaDropsForeignFormulas(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+	Glob.SetInnerSko(true)
+	defer Glob.SetInnerSko(false)
+
+	d, g := cst("d"), cst("g")
+	on_d, d_result := AST.MakerNot(pred("all_d")), AST.MakerNot(pred("s", d))
+	proof := beta(
+		Lib.MkListV(pred("p", d)),
+		// The branch of the delta of d: r(g) comes in below the beta.
+		rule(pred("all_r"), Search.RuleAll, pred("r", g), delta(on_d, d, d_result, closure())),
+		// The other child: the delta of d again, the delta of g.
+		delta(on_d, d, d_result, delta(AST.MakerNot(pred("all_g")), g, AST.MakerNot(pred("t", g)), closure())),
+	)
+
+	got := other_child_steps(t, proof)
+	want := []string{"Weakening r(g)", "AlphaNotNot q", "DeltaNotAll ~all_g", "Closure $true"}
+	if !slices.Equal(got, want) {
+		t.Errorf("other child: %v, want %v", got, want)
+	}
+}
+
+// On the other child of a replayed beta, a result the beta gave to the followed child is foreign and goes before its first step.
+func TestTheOtherChildDropsTheResultsOfTheFollowedChild(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+	Glob.SetInnerSko(true)
+	defer Glob.SetInnerSko(false)
+
+	d, g := cst("d"), cst("g")
+	// Only p(d) is weakened before the delta of d, s(g) stays.
+	proof := beta(
+		Lib.MkListV(pred("p", d), pred("s", g)),
+		delta(AST.MakerNot(pred("all_d")), d, AST.MakerNot(pred("r", d)), closure()),
+		delta(AST.MakerNot(pred("all_g")), g, AST.MakerNot(pred("t", g)), closure()),
+	)
+
+	got := other_child_steps(t, proof)
+	want := []string{"Weakening s(g)", "AlphaNotNot q", "DeltaNotAll ~all_g", "Closure $true"}
+	if !slices.Equal(got, want) {
+		t.Errorf("other child: %v, want %v", got, want)
+	}
+}
+
+// A formula introduced above the beta is natural on the other child and stays there, though it mentions a symbol the child introduces later.
+func TestANaturalFormulaStaysOnTheOtherChild(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+	Glob.SetInnerSko(true)
+	defer Glob.SetInnerSko(false)
+
+	d, g := cst("d"), cst("g")
+	proof := rule(pred("all_s"), Search.RuleAll, pred("s", g), beta(
+		Lib.MkListV(pred("p", d)),
+		delta(AST.MakerNot(pred("all_d")), d, AST.MakerNot(pred("r", d)), closure()),
+		delta(AST.MakerNot(pred("all_g")), g, AST.MakerNot(pred("t", g)), closure()),
+	))
+
+	got := other_child_steps(t, proof)
+	want := []string{"AlphaNotNot q", "Weakening s(g)", "DeltaNotAll ~all_g"}
+	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
+		t.Errorf("other child: %v, want it to start with %v", got, want)
+	}
+}
+
+// A delta result whose term holds a symbol the other child introduces later is not exclusive: f(c) does not exclude c.
+func TestADeltaResultOnALaterSymbolIsWeakened(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+	Glob.SetInnerSko(true)
+	defer Glob.SetInnerSko(false)
+
+	d, g := cst("d"), cst("g")
+	h := AST.MakerFun(AST.MakerId("h"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](g))
+	proof := beta(
+		Lib.MkListV(pred("p", d)),
+		delta(AST.MakerNot(pred("all_h")), h, AST.MakerNot(pred("u", h)),
+			delta(AST.MakerNot(pred("all_d")), d, AST.MakerNot(pred("s", d)), closure())),
+		delta(AST.MakerNot(pred("all_g")), g, AST.MakerNot(pred("t", g)), closure()),
+	)
+
+	got := other_child_steps(t, proof)
+	want := []string{"Weakening ~u(h(g))", "AlphaNotNot q", "DeltaNotAll ~all_g", "Closure $true"}
+	if !slices.Equal(got, want) {
+		t.Errorf("other child: %v, want %v", got, want)
+	}
+}
+
+// The term of a weakened delta result goes with it when the other child introduces it again and no kept formula mentions it.
+func TestRule2ClearsTheTermOfAWeakenedDeltaResult(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+	Glob.SetInnerSko(true)
+	defer Glob.SetInnerSko(false)
+
+	d, g, k := cst("d"), cst("g"), cst("k")
+	on_k, k_result := AST.MakerNot(pred("all_k")), AST.MakerNot(pred("w", k, g))
+	proof := beta(
+		Lib.MkListV(pred("p", d)),
+		delta(on_k, k, k_result,
+			delta(AST.MakerNot(pred("all_d")), d, AST.MakerNot(pred("s", d)), closure())),
+		delta(on_k, k, k_result,
+			delta(AST.MakerNot(pred("all_g")), g, AST.MakerNot(pred("t", g)), closure())),
+	)
+
+	got := other_child_steps(t, proof)
+	want := []string{"Weakening ~w(k, g)", "Weakening $true", "AlphaNotNot q", "DeltaNotAll ~all_k"}
+	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
+		t.Errorf("other child: %v, want it to start with %v", got, want)
+	}
+
+	// With v(k), introduced above the beta, the term stays.
+	got = other_child_steps(t, rule(pred("all_v"), Search.RuleAll, pred("v", k), proof))
+	want = []string{"Weakening ~w(k, g)", "AlphaNotNot q"}
+	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
+		t.Errorf("other child with v(k): %v, want it to start with %v", got, want)
+	}
+}
+
+// A delta records its term on the path, for a later delta of the same term to clear it first.
+func TestADeltaRecordsItsTermOnThePath(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+
+	k := cst("k")
+	infos := gen_apply_rule(
+		new(GS3Sequent),
+		delta(AST.MakerNot(pred("all_k")), k, AST.MakerNot(pred("r", k)), closure()),
+		empty_proof_info(),
+		Lib.NewList[AST.Form](),
+	)
+	if !Lib.ListMem(AST.Term(k), infos[0].terms) {
+		t.Errorf("terms of the path after the delta: %s, want k", Lib.ListToString(infos[0].terms, ", ", "[]"))
+	}
+}
+
+// A delta whose term the path still holds clears it before introducing it again.
+func TestADeltaClearsItsTermBeforeIntroducingItAgain(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+	Glob.SetInnerSko(true)
+	defer Glob.SetInnerSko(false)
+
+	k := cst("k")
+	for _, held := range []bool{true, false} {
+		info := empty_proof_info()
+		if held {
+			info.terms.Append(k)
+		}
+		root := new(GS3Sequent)
+		desko_inner(root, delta(AST.MakerNot(pred("all_k")), k, AST.MakerNot(pred("r", k)), closure()), info)
+		got := rules_down(root)
+		_, has_term := generated_term(root.termGenerated)
+		cleared := got[0] == Search.RuleWeaken && has_term
+		if cleared != held {
+			t.Errorf("term held: %v, rules %v: the term is cleared first: %v", held, got, cleared)
+		}
+	}
+}
