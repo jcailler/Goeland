@@ -1162,11 +1162,9 @@ func (ds *destructiveSearch) ManageClosureRule(
 		st.SetCurrentProofResultFormulas([]IntFormAndTermsList{})
 		st.SetProof(append(st.GetProof(), st.GetCurrentProof()))
 
-		// As no MM is involved, these substitutions can be unified with all the others having an empty subst.
-		for _, subst := range substs_without_mm.GetSlice() {
-			merge, _ := Unif.MergeMixedSubstitutions(appliedSubst, subst)
-			unifier.AddSubstitutions(appliedSubst, merge)
-		}
+		// These closings bind only this branch's metas, so the first, the one the proof prints, is enough.
+		merge, _ := Unif.MergeMixedSubstitutions(appliedSubst, substs_without_mm.At(0))
+		unifier.AddSubstitutions(appliedSubst, merge)
 		st.SetGlobUnifier(unifier)
 		if !Glob.GetAssisted() {
 			ds.sendSubToFather(c, true, false, Glob.GetGID(), *st, []Core.SubstAndForm{}, node_id, original_node_id, []int{})
