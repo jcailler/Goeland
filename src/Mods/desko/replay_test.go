@@ -143,3 +143,125 @@ func TestInstancesSharingAnIndexAreAllOnTheBranch(t *testing.T) {
 		t.Errorf("rules %v: the gamma rule on p(a) is not replayed after the delta", got)
 	}
 }
+
+// The rules from node down its first children, with the formulas they apply on.
+func applied_down(s *GS3Sequent) []string {
+	res := []string{}
+	for {
+		res = append(res, s.rule.ToString()+" "+s.appliedOn.ToString())
+		if s.children.Len() == 0 {
+			return res
+		}
+		s = s.children.At(0)
+	}
+}
+
+// replayed_other_child finds, on the first branch, the second application of
+// the beta rule on beta_on (the replay) and returns its other child.
+func replayed_other_child(root *GS3Sequent, beta_on AST.Form) *GS3Sequent {
+	seen := 0
+	for s := root; s.children.Len() > 0; s = s.children.At(0) {
+		if s.rule == Search.RuleOr && s.appliedOn.Equals(beta_on) {
+			seen++
+			if seen == 2 {
+				return s.children.At(1)
+			}
+		}
+	}
+	return nil
+}
+
+// The other child of the beta replayed after the delta of d weakens r(g), introduced below the beta, and keeps the exclusive result of the delta of d.
+func TestTheOtherChildOfAReplayedBetaDropsForeignFormulas(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+	Glob.SetInnerSko(true)
+	defer Glob.SetInnerSko(false)
+
+	d, g := cst("d"), cst("g")
+	closure := fake_proof{
+		applied_on: AST.MakerTop(),
+		rule:       Search.RuleClosure,
+		results:    Lib.NewList[Lib.List[AST.Form]](),
+		term:       no_term(),
+		children:   Lib.NewList[Search.IProof](),
+	}
+	delta := func(on AST.Form, sk AST.Fun, result AST.Form, below Search.IProof) Search.IProof {
+		return fake_proof{
+			applied_on: on,
+			rule:       Search.RuleNotAll,
+			results:    Lib.MkListV(Lib.MkListV(result)),
+			term:       Lib.MkSome(Lib.MkRight[AST.Ty, AST.Term](sk)),
+			children:   Lib.MkListV(below),
+		}
+	}
+	on_d, on_g := AST.MakerNot(pred("all_d")), AST.MakerNot(pred("all_g"))
+	d_result := AST.MakerNot(pred("s", d))
+	// The branch of the delta of d: r(g) comes in below the beta.
+	left := rule(pred("all_r"), Search.RuleAll, pred("r", g),
+		delta(on_d, d, d_result, closure))
+	// The other child: a step, the delta of d again, the delta of g.
+	right := rule(pred("q"), Search.RuleNotNot, pred("q2"),
+		delta(on_d, d, d_result,
+			delta(on_g, g, AST.MakerNot(pred("t", g)), closure)))
+	beta_on := pred("p_or_q")
+	proof := fake_proof{
+		applied_on: beta_on,
+		rule:       Search.RuleOr,
+		results:    Lib.MkListV(Lib.MkListV(pred("p", d)), Lib.MkListV(pred("q"))),
+		term:       no_term(),
+		children:   Lib.MkListV(left, right),
+	}
+
+	other := replayed_other_child(MakeDeskolemizedProof(proof), beta_on)
+	if other == nil {
+		t.Fatal("the beta rule is not replayed after the delta of d")
+	}
+	got := applied_down(other)
+	want := []string{
+		"Weakening r(g)", "AlphaNotNot q", "DeltaNotAll ~all_g", "Closure $true",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("other child: %v, want %v", got, want)
+	}
+}
+
+// A delta whose term the path still holds clears it before introducing it again.
+func TestADeltaClearsItsTermBeforeIntroducingItAgain(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+	Glob.SetInnerSko(true)
+	defer Glob.SetInnerSko(false)
+
+	k := cst("k")
+	term := Lib.MkSome(Lib.MkRight[AST.Ty, AST.Term](AST.Term(k)))
+	closure := fake_proof{
+		applied_on: AST.MakerTop(),
+		rule:       Search.RuleClosure,
+		results:    Lib.NewList[Lib.List[AST.Form]](),
+		term:       no_term(),
+		children:   Lib.NewList[Search.IProof](),
+	}
+	delta := fake_proof{
+		applied_on: AST.MakerNot(pred("all_k")),
+		rule:       Search.RuleNotAll,
+		results:    Lib.MkListV(Lib.MkListV[AST.Form](AST.MakerNot(pred("r", k)))),
+		term:       term,
+		children:   Lib.MkListV[Search.IProof](closure),
+	}
+
+	for _, held := range []bool{true, false} {
+		info := empty_proof_info()
+		if held {
+			info.terms.Append(k)
+		}
+		root := new(GS3Sequent)
+		desko_inner(root, delta, info)
+		got := rules_down(root)
+		_, has_term := generated_term(root.termGenerated)
+		cleared := got[0] == Search.RuleWeaken && has_term
+		if cleared != held {
+			t.Errorf("term held: %v, rules %v: the term is cleared first: %v", held, got, cleared)
+		}
+	}
+}

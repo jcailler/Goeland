@@ -69,6 +69,24 @@ type proof_info struct {
 	ctx               Lib.List[AST.Form]
 	form_introduction []introduction
 	above             Lib.List[AST.Form]
+	// The Skolem terms the deltas of the current path introduced and no
+	// weakening cleared since: they are still in the environment of the proof.
+	terms Lib.List[AST.Term]
+}
+
+/* without gives terms without any occurrence of term. */
+func without(terms Lib.List[AST.Term], term AST.Term) Lib.List[AST.Term] {
+	return terms.Filter(func(t AST.Term) bool { return !t.Equals(term) })
+}
+
+/* generated_term gives the Skolem term of a delta rule, if it has one. */
+func generated_term(term Lib.Option[Lib.Either[AST.Ty, AST.Term]]) (AST.Term, bool) {
+	if some, ok := term.(Lib.Some[Lib.Either[AST.Ty, AST.Term]]); ok {
+		if right, ok := some.Val.(Lib.Right[AST.Ty, AST.Term]); ok {
+			return right.Val, true
+		}
+	}
+	return nil, false
 }
 
 // below gives a fresh branch for the children of a rule applied on form, which siblings never share.
@@ -114,13 +132,15 @@ func empty_proof_info() proof_info {
 		ctx:               Lib.NewList[AST.Form](),
 		form_introduction: []introduction{},
 		above:             Lib.NewList[AST.Form](),
+		terms:             Lib.NewList[AST.Term](),
 	}
 }
 
 func copy_proof_info(info proof_info) proof_info {
 	intros := make([]introduction, len(info.form_introduction))
 	copy(intros, info.form_introduction)
-	return proof_info{ctx: Lib.ListCpy(info.ctx), form_introduction: intros, above: info.above}
+	terms := Lib.MkListV(append([]AST.Term{}, info.terms.GetSlice()...)...)
+	return proof_info{ctx: Lib.ListCpy(info.ctx), form_introduction: intros, above: info.above, terms: terms}
 }
 
 func deskolemize_proof(
@@ -163,6 +183,11 @@ func gen_apply_rule(
 	for i := range proof.Children().GetSlice() {
 		child_info := copy_proof_info(info)
 		child_info.above = below(above, proof.AppliedOn())
+		if Search.KindOfRule(proof.RuleApplied()) == Search.KindDelta {
+			if term, ok := generated_term(proof.TermGenerated()); ok {
+				child_info.terms.Append(term)
+			}
+		}
 		child_info.ctx.Append(node.formsGenerated.At(i).GetSlice()...)
 		for _, f := range node.formsGenerated.At(i).GetSlice() {
 			child_info.form_introduction = append(
@@ -287,6 +312,14 @@ func desko_inner(
 	}
 	for _, delayed := range term_delayed_weakening {
 		node = gen_weaken(node, delayed, AST.MakerTop())
+		if term, ok := generated_term(delayed); ok {
+			info.terms = without(info.terms, term)
+		}
+	}
+	// An earlier delta of this path may have introduced the term, which goes first, every formula mentioning its symbol having just been weakened.
+	if term, ok := generated_term(proof.TermGenerated()); ok && Lib.ListMem(term, info.terms) {
+		node = gen_weaken(node, proof.TermGenerated(), AST.MakerTop())
+		info.terms = without(info.terms, term)
 	}
 
 	debug(
@@ -323,7 +356,8 @@ func desko_inner(
 		infos := gen_apply_rule(node, n.proof, info, n.above)
 		for i, child_proof := range n.proof.Children().GetSlice() {
 			if i != n.child {
-				deskolemize_proof(node.children.At(i), child_proof, infos[i])
+				child_node, child_info := weaken_off_branch(node.children.At(i), child_proof, infos[i])
+				deskolemize_proof(child_node, child_proof, child_info)
 			}
 		}
 		info = infos[n.child]
@@ -332,6 +366,149 @@ func desko_inner(
 	}
 
 	deskolemize_proof(node, proof.Children().At(0), info)
+}
+
+/* weaken_off_branch is Rule 2 of the deskolemization strategy (Rosain et al., LPAR 2024, Sec. 5): the child a replayed beta does not follow drops the non-exclusive formulas not naturally present on its branch. */
+func weaken_off_branch(
+	node *GS3Sequent,
+	subtree Search.IProof,
+	info proof_info,
+) (*GS3Sequent, proof_info) {
+	later := delta_symbols(subtree, Lib.NewList[AST.Id]())
+	if later.Empty() {
+		return node, info
+	}
+	mentions_later := func(form AST.Form) Lib.List[AST.Id] {
+		res := Lib.NewList[AST.Id]()
+		for _, symbol := range later.GetSlice() {
+			if form.GetSymbols().Contains(symbol) {
+				res.Append(symbol)
+			}
+		}
+		return res
+	}
+	natural := func(intro introduction) bool {
+		depth := intro.node.above.Len()
+		return depth < info.above.Len() && intro.node.proof.AppliedOn().Equals(info.above.At(depth))
+	}
+
+	taken := make(map[int]bool)
+	weakened := make(map[int]bool)
+	kept := Lib.NewList[AST.Form]()
+	to_weaken := Lib.NewList[AST.Form]()
+	cleared := []Lib.Option[Lib.Either[AST.Ty, AST.Term]]{}
+	cleared_symbols := Lib.NewList[AST.Id]()
+	for _, form := range info.ctx.GetSlice() {
+		position := info.introduction_of(form, taken)
+		taken[position] = true
+		intro := info.form_introduction[position]
+		symbols := mentions_later(form)
+		if natural(intro) || symbols.Empty() || is_exclusive_delta_result(intro, later) {
+			kept.Append(form)
+		} else {
+			weakened[position] = true
+			to_weaken.Append(form)
+			if Search.KindOfRule(intro.node.proof.RuleApplied()) == Search.KindDelta {
+				if symbol, ok := term_symbol(intro.node.proof.TermGenerated()); ok && Lib.ListMem(symbol, later) {
+					cleared = append(cleared, intro.node.proof.TermGenerated())
+					cleared_symbols.Append(symbol)
+				}
+			}
+		}
+	}
+	if to_weaken.Empty() {
+		return node, info
+	}
+
+	debug(Lib.MkLazy(func() string {
+		return fmt.Sprintf(
+			"Rule 2, off the delta's branch: weaken [%s]",
+			Lib.ListToString(to_weaken, ", ", ""))
+	}))
+
+	for _, form := range to_weaken.GetSlice() {
+		node = gen_weaken(node, Lib.MkNone[Lib.Either[AST.Ty, AST.Term]](), form)
+	}
+	for i, term := range cleared {
+		symbol := cleared_symbols.At(i)
+		still_used := false
+		for _, form := range kept.GetSlice() {
+			if form.GetSymbols().Contains(symbol) {
+				still_used = true
+			}
+		}
+		if !still_used {
+			node = gen_weaken(node, term, AST.MakerTop())
+			if t, ok := generated_term(term); ok {
+				info.terms = without(info.terms, t)
+			}
+		}
+	}
+
+	intros := []introduction{}
+	for i, intro := range info.form_introduction {
+		if !weakened[i] {
+			intros = append(intros, intro)
+		}
+	}
+	info.ctx = kept
+	info.form_introduction = intros
+	return node, info
+}
+
+/* is_exclusive_delta_result tells a delta result whose term holds no symbol of
+later below its head: c excludes c, f(c) does not exclude c. */
+func is_exclusive_delta_result(intro introduction, later Lib.List[AST.Id]) bool {
+	if Search.KindOfRule(intro.node.proof.RuleApplied()) != Search.KindDelta {
+		return false
+	}
+	symbol, ok := term_symbol(intro.node.proof.TermGenerated())
+	if !ok {
+		return false
+	}
+	others := 0
+	for _, s := range later.GetSlice() {
+		if !s.Equals(symbol) && intro.form.GetSymbols().Contains(s) {
+			others++
+		}
+	}
+	if others > 0 {
+		return false
+	}
+	term, _ := generated_term(intro.node.proof.TermGenerated())
+	for _, arg := range term.(AST.Fun).GetArgs().GetSlice() {
+		for _, s := range later.GetSlice() {
+			if arg.GetSymbols().Contains(s) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+/* term_symbol gives the head symbol of a Skolem term generated by a delta rule. */
+func term_symbol(term Lib.Option[Lib.Either[AST.Ty, AST.Term]]) (AST.Id, bool) {
+	if some, ok := term.(Lib.Some[Lib.Either[AST.Ty, AST.Term]]); ok {
+		if right, ok := some.Val.(Lib.Right[AST.Ty, AST.Term]); ok {
+			if fun, ok := right.Val.(AST.Fun); ok {
+				return fun.GetID(), true
+			}
+		}
+	}
+	return AST.Id{}, false
+}
+
+/* delta_symbols gathers the Skolem symbols the deltas of proof introduce. */
+func delta_symbols(proof Search.IProof, acc Lib.List[AST.Id]) Lib.List[AST.Id] {
+	if Search.KindOfRule(proof.RuleApplied()) == Search.KindDelta {
+		if symbol, ok := term_symbol(proof.TermGenerated()); ok && !Lib.ListMem(symbol, acc) {
+			acc.Append(symbol)
+		}
+	}
+	for _, child := range proof.Children().GetSlice() {
+		acc = delta_symbols(child, acc)
+	}
+	return acc
 }
 
 func get_forms_in_ctx_with_symbol(info proof_info, symb AST.Id) Lib.List[AST.Form] {
