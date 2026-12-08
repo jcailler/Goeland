@@ -981,6 +981,8 @@ func (ds *destructiveSearch) manageRewriteRules(fatherId uint64, state State, c 
 				originalNodeId)
 		}))
 	remainingAtomics := newAtomics.Copy()
+	// The atoms no rule rewrites still belong to the branch a rewriting opens.
+	notRewritten := Core.MakeEmptyFormAndTermsList()
 
 	// For each atomic
 	for len(remainingAtomics) > 0 {
@@ -997,10 +999,11 @@ func (ds *destructiveSearch) manageRewriteRules(fatherId uint64, state State, c 
 		// If f is in atomic, that means we couldn't rewrite it, so it's useless to check
 		if !state.GetAtomic().Contains(f) && Glob.IsLoaded("dmt") {
 			if rewritten, err := dmt.Rewrite(f.GetForm()); err == nil {
-				shouldReturn := ds.tryRewrite(rewritten, f, &state, remainingAtomics, fatherId, c, currentNodeId, originalNodeId, metaToReintroduce)
+				shouldReturn := ds.tryRewrite(rewritten, f, &state, append(notRewritten.Copy(), remainingAtomics...), fatherId, c, currentNodeId, originalNodeId, metaToReintroduce)
 				if shouldReturn {
 					return
 				}
+				notRewritten = append(notRewritten, f)
 			} else {
 				Glob.PrintError("DMT", err.Error())
 			}
