@@ -37,77 +37,77 @@
 package equality
 
 import (
-	"fmt"
 	"os"
 	"testing"
 	"time"
 
-	"github.com/GoelandProver/Goeland/Core"
+	"github.com/GoelandProver/Goeland/AST"
 	"github.com/GoelandProver/Goeland/Glob"
 	"github.com/GoelandProver/Goeland/Lib"
-	"github.com/GoelandProver/Goeland/Typing"
+	"github.com/GoelandProver/Goeland/Mods/equality/eqStruct"
+	typing "github.com/GoelandProver/Goeland/Typing"
 	"github.com/GoelandProver/Goeland/Unif"
-	"github.com/GoelandProver/Goeland/equality/eqStruct"
 )
 
 // Code trees
-var tp, tn Core.DataStructure
+var tp, tn Unif.DataStructure
 
 // Id
-var p_id Core.Id
-var g_id Core.Id
-var f_id Core.Id
-var a_id Core.Id
-var b_id Core.Id
-var c_id Core.Id
-var d_id Core.Id
-var c1_id Core.Id
-var c2_id Core.Id
+var p_id AST.Id
+var g_id AST.Id
+var f_id AST.Id
+var a_id AST.Id
+var b_id AST.Id
+var c_id AST.Id
+var d_id AST.Id
+var c1_id AST.Id
+var c2_id AST.Id
+var h_id AST.Id
 
 // Meta
-var x Core.Meta
-var y Core.Meta
-var z Core.Meta
-var z1 Core.Meta
-var z2 Core.Meta
-var z3 Core.Meta
+var x AST.Meta
+var y AST.Meta
+var z AST.Meta
+var z1 AST.Meta
+var z2 AST.Meta
+var z3 AST.Meta
 
 // Const
-var a Core.Fun
-var b Core.Fun
-var c Core.Fun
-var d Core.Fun
-var c1 Core.Fun
-var c2 Core.Fun
+var a AST.Term
+var b AST.Term
+var c AST.Term
+var d AST.Term
+var c1 AST.Term
+var c2 AST.Term
 
 // Fun
-var gx Core.Fun
-var ga Core.Fun
-var fx Core.Fun
-var fy Core.Fun
-var fa Core.Fun
-var fb Core.Fun
-var fc Core.Fun
+var gx AST.Term
+var ga AST.Term
+var fx AST.Term
+var fy AST.Term
+var fa AST.Term
+var fb AST.Term
+var fc AST.Term
 
-var ggx Core.Fun
-var gga Core.Fun
-var gfy Core.Fun
-var gfa Core.Fun
-var fxy Core.Fun
-var fyz Core.Fun
-var ffx Core.Fun
-var fxa Core.Fun
-var fay Core.Fun
-var fab Core.Fun
-var fbc Core.Fun
-var fcd Core.Fun
+var ggx AST.Term
+var gga AST.Term
+var gfy AST.Term
+var gfa AST.Term
+var fxy AST.Term
+var fyz AST.Term
+var ffx AST.Term
+var fxa AST.Term
+var fay AST.Term
+var fab AST.Term
+var fbc AST.Term
+var fcd AST.Term
 
-var gggx Core.Fun
+var gggx AST.Term
 
-var f_fxy_z Core.Fun
-var f_x_fyz Core.Fun
-var f_fab_c Core.Fun
-var f_a_fbc Core.Fun
+var f_fxy_z AST.Term
+var f_x_fyz AST.Term
+var f_fab_c AST.Term
+var f_a_fbc AST.Term
 
 // Equalities
 var eq_x_y AST.Pred
@@ -149,102 +149,114 @@ var not_pcd AST.Form
 
 func initTestVariable() {
 	// Id
-	p_id = Core.MakerId("P")
-	g_id = Core.MakerId("g")
-	f_id = Core.MakerId("f")
-	a_id = Core.MakerId("a")
-	b_id = Core.MakerId("b")
-	c_id = Core.MakerId("c")
-	d_id = Core.MakerId("d")
-	c1_id = Core.MakerId("c1")
-	c2_id = Core.MakerId("c2")
+	p_id = AST.MakerId("P")
+	g_id = AST.MakerId("g")
+	f_id = AST.MakerId("f")
+	a_id = AST.MakerId("a")
+	b_id = AST.MakerId("b")
+	c_id = AST.MakerId("c")
+	d_id = AST.MakerId("d")
+	c1_id = AST.MakerId("c1")
+	c2_id = AST.MakerId("c2")
+	// A symbol has one type, so the binary f is h.
+	h_id = AST.MakerId("h")
 
 	// Meta
-	x = Core.MakerMeta("X", -1)
-	y = Core.MakerMeta("Y", -1)
-	z = Core.MakerMeta("Z", -1)
-	z1 = Core.MakerMeta("Z1", -1)
-	z2 = Core.MakerMeta("Z2", -1)
-	z3 = Core.MakerMeta("Z3", -1)
+	x = AST.MakerMeta("X", -1, AST.TIndividual())
+	y = AST.MakerMeta("Y", -1, AST.TIndividual())
+	z = AST.MakerMeta("Z", -1, AST.TIndividual())
+	z1 = AST.MakerMeta("Z1", -1, AST.TIndividual())
+	z2 = AST.MakerMeta("Z2", -1, AST.TIndividual())
+	z3 = AST.MakerMeta("Z3", -1, AST.TIndividual())
 
 	// Const
-	a = Core.MakerConst(a_id)
-	b = Core.MakerConst(b_id)
-	c = Core.MakerConst(c_id)
-	d = Core.MakerConst(d_id)
-	c1 = Core.MakerConst(c1_id)
-	c2 = Core.MakerConst(c2_id)
+	a = AST.MakerConst(a_id)
+	b = AST.MakerConst(b_id)
+	c = AST.MakerConst(c_id)
+	d = AST.MakerConst(d_id)
+	c1 = AST.MakerConst(c1_id)
+	c2 = AST.MakerConst(c2_id)
 
 	// Fun
-	gx = Core.MakerFun(g_id, Core.NewTermList(x), []Typing.TypeApp{})
-	ga = Core.MakerFun(g_id, Core.NewTermList(a), []Typing.TypeApp{})
-	fx = Core.MakerFun(f_id, Core.NewTermList(x), []Typing.TypeApp{})
-	fy = Core.MakerFun(f_id, Core.NewTermList(y), []Typing.TypeApp{})
-	fa = Core.MakerFun(f_id, Core.NewTermList(a), []Typing.TypeApp{})
-	fb = Core.MakerFun(f_id, Core.NewTermList(b), []Typing.TypeApp{})
-	fc = Core.MakerFun(f_id, Core.NewTermList(c), []Typing.TypeApp{})
+	gx = AST.MakerFun(g_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x))
+	ga = AST.MakerFun(g_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a))
+	fx = AST.MakerFun(f_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x))
+	fy = AST.MakerFun(f_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](y))
+	fa = AST.MakerFun(f_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a))
+	fb = AST.MakerFun(f_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](b))
+	fc = AST.MakerFun(f_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](c))
 
-	ggx = Core.MakerFun(g_id, Core.NewTermList(gx), []Typing.TypeApp{})
-	gga = Core.MakerFun(g_id, Core.NewTermList(ga), []Typing.TypeApp{})
-	gfy = Core.MakerFun(g_id, Core.NewTermList(fy), []Typing.TypeApp{})
-	gfa = Core.MakerFun(g_id, Core.NewTermList(fa), []Typing.TypeApp{})
-	fxy = Core.MakerFun(f_id, Core.NewTermList(x, y), []Typing.TypeApp{})
-	fyz = Core.MakerFun(f_id, Core.NewTermList(y, z), []Typing.TypeApp{})
-	ffx = Core.MakerFun(f_id, Core.NewTermList(fx), []Typing.TypeApp{})
-	fxa = Core.MakerFun(f_id, Core.NewTermList(x, a), []Typing.TypeApp{})
-	fay = Core.MakerFun(f_id, Core.NewTermList(a, y), []Typing.TypeApp{})
-	fab = Core.MakerFun(f_id, Core.NewTermList(a, b), []Typing.TypeApp{})
-	fbc = Core.MakerFun(f_id, Core.NewTermList(b, c), []Typing.TypeApp{})
-	fcd = Core.MakerFun(f_id, Core.NewTermList(c, d), []Typing.TypeApp{})
+	ggx = AST.MakerFun(g_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](gx))
+	gga = AST.MakerFun(g_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](ga))
+	gfy = AST.MakerFun(g_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](fy))
+	gfa = AST.MakerFun(g_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](fa))
+	fxy = AST.MakerFun(h_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x, y))
+	fyz = AST.MakerFun(h_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](y, z))
+	ffx = AST.MakerFun(f_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](fx))
+	fxa = AST.MakerFun(h_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x, a))
+	fay = AST.MakerFun(h_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, y))
+	fab = AST.MakerFun(h_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, b))
+	fbc = AST.MakerFun(h_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](b, c))
+	fcd = AST.MakerFun(h_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](c, d))
 
-	gggx = Core.MakerFun(g_id, Core.NewTermList(ggx), []Typing.TypeApp{})
+	gggx = AST.MakerFun(g_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](ggx))
 
-	f_fxy_z = Core.MakerFun(f_id, Core.NewTermList(fxy, z), []Typing.TypeApp{})
-	f_x_fyz = Core.MakerFun(f_id, Core.NewTermList(x, fyz), []Typing.TypeApp{})
-	f_fab_c = Core.MakerFun(f_id, Core.NewTermList(fab, c), []Typing.TypeApp{})
-	f_a_fbc = Core.MakerFun(f_id, Core.NewTermList(a, fbc), []Typing.TypeApp{})
+	f_fxy_z = AST.MakerFun(h_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](fxy, z))
+	f_x_fyz = AST.MakerFun(h_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x, fyz))
+	f_fab_c = AST.MakerFun(h_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](fab, c))
+	f_a_fbc = AST.MakerFun(h_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, fbc))
 
 	// Equalities
-	eq_x_y = Core.MakerPred(AST.Id_eq, Core.NewTermList(x, y), []Typing.TypeApp{})
-	eq_x_a = Core.MakerPred(AST.Id_eq, Core.NewTermList(x, a), []Typing.TypeApp{})
-	eq_y_a = Core.MakerPred(AST.Id_eq, Core.NewTermList(y, a), []Typing.TypeApp{})
-	eq_z1_c1 = Core.MakerPred(AST.Id_eq, Core.NewTermList(z1, c1), []Typing.TypeApp{})
-	eq_z1_c2 = Core.MakerPred(AST.Id_eq, Core.NewTermList(z1, c2), []Typing.TypeApp{})
-	eq_z2_c1 = Core.MakerPred(AST.Id_eq, Core.NewTermList(z2, c1), []Typing.TypeApp{})
-	eq_z3_c1 = Core.MakerPred(AST.Id_eq, Core.NewTermList(z3, c1), []Typing.TypeApp{})
+	eq_x_y = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x, y))
+	eq_x_a = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x, a))
+	eq_y_a = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](y, a))
+	eq_z1_c1 = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](z1, c1))
+	eq_z1_c2 = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](z1, c2))
+	eq_z2_c1 = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](z2, c1))
+	eq_z3_c1 = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](z3, c1))
 
-	eq_ggx_fa = Core.MakerPred(AST.Id_eq, Core.NewTermList(ggx, fa), []Typing.TypeApp{})
-	eq_gfy_y = Core.MakerPred(AST.Id_eq, Core.NewTermList(gfy, y), []Typing.TypeApp{})
-	eq_gx_fx = Core.MakerPred(AST.Id_eq, Core.NewTermList(gx, fx), []Typing.TypeApp{})
-	eq_fa_a = Core.MakerPred(AST.Id_eq, Core.NewTermList(fa, a), []Typing.TypeApp{})
-	eq_a_b = Core.MakerPred(AST.Id_eq, Core.NewTermList(a, b), []Typing.TypeApp{})
-	eq_b_c = Core.MakerPred(AST.Id_eq, Core.NewTermList(b, c), []Typing.TypeApp{})
-	eq_a_c = Core.MakerPred(AST.Id_eq, Core.NewTermList(a, c), []Typing.TypeApp{})
-	eq_b_d = Core.MakerPred(AST.Id_eq, Core.NewTermList(b, d), []Typing.TypeApp{})
-	eq_x_d = Core.MakerPred(AST.Id_eq, Core.NewTermList(x, d), []Typing.TypeApp{})
+	eq_ggx_fa = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](ggx, fa))
+	eq_gfy_y = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](gfy, y))
+	eq_gx_fx = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](gx, fx))
+	eq_fa_a = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](fa, a))
+	eq_a_b = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, b))
+	eq_b_c = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](b, c))
+	eq_a_c = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, c))
+	eq_b_d = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](b, d))
+	eq_x_d = AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x, d))
 
 	// Inequalites
-	neq_x_a = Core.MakerNot(Core.MakerPred(AST.Id_eq, Core.NewTermList(x, a), []Typing.TypeApp{}))
-	neq_a_b = Core.MakerNot(Core.MakerPred(AST.Id_eq, Core.NewTermList(a, b), []Typing.TypeApp{}))
-	neq_a_d = Core.MakerNot(Core.MakerPred(AST.Id_eq, Core.NewTermList(a, d), []Typing.TypeApp{}))
-	neq_gggx_x = Core.MakerNot(Core.MakerPred(AST.Id_eq, Core.NewTermList(gggx, x), []Typing.TypeApp{}))
-	neq_fx_a = Core.MakerNot(Core.MakerPred(AST.Id_eq, Core.NewTermList(fx, a), []Typing.TypeApp{}))
-	neq_fx_x = Core.MakerNot(Core.MakerPred(AST.Id_eq, Core.NewTermList(fx, x), []Typing.TypeApp{}))
-	neq_fab_fcd = Core.MakerNot(Core.MakerPred(AST.Id_eq, Core.NewTermList(fab, fcd), []Typing.TypeApp{}))
-	neq_fb_fc = Core.MakerNot(Core.MakerPred(AST.Id_eq, Core.NewTermList(fb, fc), []Typing.TypeApp{}))
+	neq_x_a = AST.MakerNot(AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x, a)))
+	neq_a_b = AST.MakerNot(AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, b)))
+	neq_a_d = AST.MakerNot(AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, d)))
+	neq_gggx_x = AST.MakerNot(AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](gggx, x)))
+	neq_fx_a = AST.MakerNot(AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](fx, a)))
+	neq_fx_x = AST.MakerNot(AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](fx, x)))
+	neq_fab_fcd = AST.MakerNot(AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](fab, fcd)))
+	neq_fb_fc = AST.MakerNot(AST.MakerPred(AST.Id_eq, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](fb, fc)))
 
 	// Predicates
-	pggab = Core.MakerPred(p_id, Core.NewTermList(gga, b), []Typing.TypeApp{})
-	pac = Core.MakerNot(Core.MakerPred(p_id, Core.NewTermList(a, c), []Typing.TypeApp{}))
-	pa = Core.MakerPred(p_id, Core.NewTermList(a), []Typing.TypeApp{})
-	pb = Core.MakerPred(p_id, Core.NewTermList(b), []Typing.TypeApp{})
-	not_pc = AST.RefuteForm(Core.MakerPred(p_id, Core.NewTermList(c), []Typing.TypeApp{}))
-	pab = Core.MakerPred(p_id, Core.NewTermList(a, b), []Typing.TypeApp{})
-	pax = Core.MakerPred(p_id, Core.NewTermList(a, x), []Typing.TypeApp{})
-	not_pcd = AST.RefuteForm(Core.MakerPred(p_id, Core.NewTermList(c, d), []Typing.TypeApp{}))
+	pggab = AST.MakerPred(p_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](gga, b))
+	pac = AST.MakerNot(AST.MakerPred(p_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, c)))
+	pa = AST.MakerPred(p_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a))
+	pb = AST.MakerPred(p_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](b))
+	not_pc = AST.MakerNot(AST.MakerPred(p_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](c)))
+	pab = AST.MakerPred(p_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, b))
+	pax = AST.MakerPred(p_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, x))
+	not_pcd = AST.MakerNot(AST.MakerPred(p_id, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](c, d)))
 }
 
-func initCodeTreesTests(lf *AST.FormList) (Core.DataStructure, Core.DataStructure) {
+func declareTestSymbols() {
+	i := AST.TIndividual()
+	for _, name := range []string{"a", "b", "c", "d", "c1", "c2"} {
+		typing.AddToGlobalEnv(name, i)
+	}
+	typing.AddToGlobalEnv("f", AST.MkTyFunc(AST.MkTyProd(Lib.MkListV(i)), i))
+	typing.AddToGlobalEnv("g", AST.MkTyFunc(AST.MkTyProd(Lib.MkListV(i)), i))
+	typing.AddToGlobalEnv("h", AST.MkTyFunc(AST.MkTyProd(Lib.MkListV(i, i)), i))
+}
+
+func initCodeTreesTests(lf Lib.List[AST.Form]) (Unif.DataStructure, Unif.DataStructure) {
 	tp = Unif.NewNode()
 	tn = Unif.NewNode()
 	tp = tp.MakeDataStruct(lf, true)
@@ -253,11 +265,16 @@ func initCodeTreesTests(lf *AST.FormList) (Core.DataStructure, Core.DataStructur
 }
 
 func TestMain(m *testing.M) {
+	AST.InitDebugger()
+	typing.InitDebugger()
+	Unif.InitDebugger()
+	InitDebugger()
 	Glob.SetStart(time.Now())
-	Typing.Init()
-	Core.Init()
+	AST.Init()
+	typing.Init()
+	Enable()
+	declareTestSymbols()
 	initTestVariable()
-	Glob.EnableDebug()
 	code := m.Run()
 	os.Exit(code)
 }
@@ -271,13 +288,13 @@ func TestAS(t *testing.T) {
 	**/
 
 	// Original problem
-	lf := AST.NewFormList(eq_x_y)
+	lf := Lib.MkListV[AST.Form](eq_x_y)
 	tp, tn = initCodeTreesTests(lf)
 	eq := retrieveEqualities(tp.Copy())
 	ep := makeEqualityProblem(eq, x, y, makeEmptyConstraintStruct())
 
 	// Expected problem
-	lf2 := AST.NewFormList(eq_x_a)
+	lf2 := Lib.MkListV[AST.Form](eq_x_a)
 	tp, tn = initCodeTreesTests(lf2)
 	eq2 := retrieveEqualities(tp.Copy())
 	expected_ep := makeEqualityProblem(eq2, x, a, makeEmptyConstraintStruct())
@@ -286,14 +303,8 @@ func TestAS(t *testing.T) {
 	s.Set(y, a)
 	new_ep := ep.applySubstitution(s)
 
-	Glob.PrintDebug(
-		"TEST_AS",
-		Lib.MkLazy(func() string { return fmt.Sprintf("Current EP : %v", new_ep.ToString()) }),
-	)
-	Glob.PrintDebug(
-		"TEST_AS",
-		Lib.MkLazy(func() string { return fmt.Sprintf("Expected : %v", expected_ep.ToString()) }),
-	)
+	t.Logf("Current EP : %v", new_ep.ToString())
+	t.Logf("Expected : %v", expected_ep.ToString())
 }
 
 /*** Test constraints ***/
@@ -322,38 +333,35 @@ func TestConstraints2(t *testing.T) {
 }
 
 func TestConstraints3(t *testing.T) {
-	/* Consistant and relevant */
+	/* Not consistant: f is above a in the precedence */
 
 	tp_fx_a := eqStruct.MakeTermPair(fx, a)
 	constraint_fx_a := MakeConstraint(PREC, tp_fx_a)
 	cs := makeEmptyConstraintStruct()
 
 	append := cs.appendIfConsistant(constraint_fx_a)
-	if !append || len(cs.getPrec()) != 1 || !cs.getPrec()[0].equals(constraint_fx_a) {
-		t.Fatalf("Error: %v and %v is not the expected PREC list. Expected consistant and %v", append, cs.getPrec().toString(), constraint_fx_a.toString())
+	if append || len(cs.getPrec()) > 0 {
+		t.Fatalf("Error: %v and %v is not the expected PREC list. Expected not consistant and empty PREC list", append, cs.getPrec().toString())
 	}
 }
 
 func TestConstaints4(t *testing.T) {
-	/* First constraint is consistnt, second not with the first one */
-	/*
-	* On accepte les cas comme f(f(x)) < a et a < f(x)
-	 */
+	/* First constraint is not consistant, second is consistant but useless */
 
 	tp_fx_a := eqStruct.MakeTermPair(fx, a)
 	constraint_fx_a := MakeConstraint(PREC, tp_fx_a)
 	cs := makeEmptyConstraintStruct()
 
 	res_constraint_1 := cs.appendIfConsistant(constraint_fx_a)
-	if !res_constraint_1 || len(cs.getPrec()) != 1 || !cs.getPrec()[0].equals(constraint_fx_a) {
-		t.Fatalf("Error: %v and %v is not the expected PREC list. Expected consistant and %v", res_constraint_1, cs.getPrec().toString(), constraint_fx_a.toString())
+	if res_constraint_1 || len(cs.getPrec()) > 0 {
+		t.Fatalf("Error: %v and %v is not the expected PREC list. Expected not consistant and empty PREC list", res_constraint_1, cs.getPrec().toString())
 	}
 
 	tp_a_fx := eqStruct.MakeTermPair(a, fx)
 	constraint_a_fx := MakeConstraint(PREC, tp_a_fx)
 	res_constraint_2 := cs.appendIfConsistant(constraint_a_fx)
-	if res_constraint_2 || len(cs.getPrec()) != 1 || !cs.getPrec()[0].equals(constraint_fx_a) {
-		t.Fatalf("Error: %v and %v is not the expected PREC list. Expected not consistant and %v", res_constraint_2, cs.getPrec().toString(), constraint_fx_a.toString())
+	if !res_constraint_2 || len(cs.getPrec()) > 0 {
+		t.Fatalf("Error: %v and %v is not the expected PREC list. Expected consistant and empty PREC list", res_constraint_2, cs.getPrec().toString())
 	}
 
 }
