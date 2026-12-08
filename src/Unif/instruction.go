@@ -102,7 +102,11 @@ func (b Begin) IsEquivalent(instr Instruction) bool {
 	return reflect.TypeOf(instr) == reflect.TypeOf(b)
 }
 func (e End) IsEquivalent(instr Instruction) bool {
-	return reflect.DeepEqual(e, instr)
+	other, ok := instr.(End)
+	if !ok || e.term == nil || other.term == nil {
+		return ok && e.term == nil && other.term == nil
+	}
+	return e.term.Equals(other.term)
 }
 func (r Right) IsEquivalent(instr Instruction) bool {
 	return reflect.TypeOf(instr) == reflect.TypeOf(r)
