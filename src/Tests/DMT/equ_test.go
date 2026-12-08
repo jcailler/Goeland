@@ -834,6 +834,42 @@ func TestTopIsNoHead(t *testing.T) {
 	}
 }
 
+// A rewriting must not change the rule: the second atom gets its own metavariables.
+func TestRewriteTwice(t *testing.T) {
+	initDMT()
+	// forall x, y. (P(x) & ~P(y)) <=> Q(x, y)
+	equPred := AST.MakerAll(
+		Lib.MkListV[AST.TypedVar](x, y),
+		AST.MakerEqu(
+			AST.MakerAnd(Lib.MkListV[AST.Form](
+				AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar())),
+				AST.MakerNot(AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](y.ToBoundVar()))),
+			)),
+			AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar(), y.ToBoundVar())),
+		),
+	)
+
+	if !dmt.RegisterAxiom(equPred) {
+		t.Fatalf("Error: %s hasn't been registered as a rewrite rule.", equPred.ToString())
+	}
+
+	for i := 0; i < 2; i++ {
+		X := AST.MakerMeta("X", 1, AST.TIndividual())
+		Y := AST.MakerMeta("Y", 1, AST.TIndividual())
+		form := AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](X, Y))
+		substs, err := dmt.Rewrite(form)
+
+		if err != nil || len(substs) != 1 {
+			t.Fatalf("Error: %s has not been rewritten once.", form.ToString())
+		}
+
+		metas := substs[0].GetSaf().GetForm().At(0).GetMetas()
+		if metas.Cardinal() != 2 || !metas.Contains(X) || !metas.Contains(Y) {
+			t.Fatalf("Error: rewriting %s #%d gave %s.", form.ToString(), i, metas.Elements().ToString(AST.Meta.ToString, ", ", "{}"))
+		}
+	}
+}
+
 /**
  * This function tests the error that should be returned if something is not in the rewrite tree
  **/

@@ -42,10 +42,7 @@ import (
 
 // ex-name: ReplaceMetaByTerm
 func LsSubstByTerm(formulas Lib.List[Form], meta Meta, term Term) Lib.List[Form] {
-	for i, f := range formulas.GetSlice() {
-		formulas.Upd(i, f.ReplaceMetaByTerm(meta, term))
-	}
-	return formulas
+	return Lib.ListMap(formulas, func(f Form) Form { return f.ReplaceMetaByTerm(meta, term) })
 }
 
 func LsFlatten(formulas Lib.List[Form]) Lib.List[Form] {
