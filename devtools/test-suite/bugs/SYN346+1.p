@@ -1,3 +1,4 @@
+% result: VALID
 % Bug Rocq output
 % Bug TR output because of dummy skolem symbol/FV
 %--------------------------------------------------------------------------
