@@ -42,7 +42,6 @@
 package dmt_test
 
 import (
-	"fmt"
 	"github.com/GoelandProver/Goeland/AST"
 	"github.com/GoelandProver/Goeland/Core"
 	"github.com/GoelandProver/Goeland/Glob"
@@ -66,9 +65,7 @@ var f AST.Id
 
 // Init variables for test
 func TestMain(m *testing.M) {
-	// Same order as main: the debuggers, then AST, which defines the TPTP native
-	// types, then Typing, which registers them. Reversed, the package panics on a
-	// nil type before any test runs.
+	// Same order as main: AST defines the native types that Typing registers.
 	Glob.InitLogs()
 	AST.InitDebugger()
 	typing.InitDebugger()
@@ -599,9 +596,6 @@ func TestSubst1(t *testing.T) {
 			AST.MakerAnd(Lib.MkListV[AST.Form](AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar(), x.ToBoundVar())), AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar(), x.ToBoundVar())))),
 		),
 	)
-	printDebug(
-		"TS1",
-		Lib.MkLazy(func() string { return fmt.Sprintf("equpred : %v", equPred.ToString()) }))
 
 	if !dmt.RegisterAxiom(equPred) {
 		t.Fatalf("Error: %s hasn't been registered as a rewrite rule.", equPred.ToString())
@@ -611,10 +605,6 @@ func TestSubst1(t *testing.T) {
 	Z := AST.MakerMeta("Z", 1, AST.TIndividual())
 
 	form := AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](Y, Z))
-	printDebug(
-		"TS1",
-		Lib.MkLazy(func() string { return fmt.Sprintf("form : %v", form.ToString()) }),
-	)
 
 	substs, err := dmt.Rewrite(form)
 
@@ -626,10 +616,6 @@ func TestSubst1(t *testing.T) {
 		t.Fatalf("Error: more than one rewrite rule found for %s when it should have only one.", form.ToString())
 	}
 
-	printDebug(
-		"TS1",
-		Lib.MkLazy(func() string { return fmt.Sprintf("after form : %v", form.ToString()) }),
-	)
 	forms := substs[0].GetSaf().GetForm()
 	subst := substs[0].GetSaf().GetSubst()
 
@@ -768,8 +754,8 @@ func TestMultipleAxiomDefinition(t *testing.T) {
 		t.Fatalf("Error: %s can be rewritten by more than two formulas when it should be rewritten by only two.", form.ToString())
 	}
 
-	if !forms.Contains(AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, y.ToBoundVar()))), formEq) ||
-		!forms.Contains(AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](y.ToBoundVar(), a))), formEq) {
+	if !Lib.ListMem[AST.Form](AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, y.ToBoundVar()))), forms) ||
+		!Lib.ListMem[AST.Form](AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](y.ToBoundVar(), a))), forms) {
 		t.Fatalf("Error: %s has not been rewritten as expected. Actual: %s.", form.ToString(), forms.ToString(AST.Form.ToString, ", ", "[]"))
 	}
 }
@@ -818,8 +804,8 @@ func TestMultipleAxiomDefinition2(t *testing.T) {
 		t.Fatalf("Error: %s can be rewritten by more than two formulas when it should be rewritten by only two.", form.ToString())
 	}
 
-	if !forms.Contains(AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, y.ToBoundVar()))), formEq) ||
-		!forms.Contains(AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](y.ToBoundVar(), a))), formEq) {
+	if !Lib.ListMem[AST.Form](AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, y.ToBoundVar()))), forms) ||
+		!Lib.ListMem[AST.Form](AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](y.ToBoundVar(), a))), forms) {
 		t.Fatalf("Error: %s has not been rewritten as expected. Actual: %s.", form.ToString(), forms.ToString(AST.Form.ToString, ", ", "[]"))
 	}
 }
@@ -908,16 +894,7 @@ func TestSort(t *testing.T) {
 	}
 }
 
-/* Glob.PrintDebug is gone; the tests' trace is kept without effect. */
-func printDebug(_ string, _ Lib.Lazy[string]) {}
-
-func formEq(a, b AST.Form) bool { return a.Equals(b) }
-
-/*
-The rewriting engine asks the typing environment for a symbol's type. In the
-prover that environment is filled while the problem is read; a test that builds
-its terms by hand has to fill it itself.
-*/
+/* Types the symbols the tests build by hand, as reading a problem would. */
 func declareDMTSymbols() {
 	i := AST.TIndividual()
 	unary := AST.MkTyFunc(AST.MkTyProd(Lib.MkListV(i)), i)
@@ -933,11 +910,7 @@ func declareDMTSymbols() {
 	typing.AddToGlobalEnv("Q", binaryProp)
 }
 
-/*
-A rewrite that finds nothing does not come back with an empty substitution: it
-comes back with the failure marker, one element long. Asserting on the length
-alone reads the opposite of what the test means.
-*/
+/* A rewrite that finds nothing comes back with the failure marker, not an empty substitution. */
 func isRewriteFailure(s Lib.List[Unif.MixedSubstitution]) bool {
 	return s.Len() == 1 && s.At(0).Equals(Unif.MkMixedFromSubst(Unif.Failure()[0]))
 }
