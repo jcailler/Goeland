@@ -159,6 +159,45 @@ func TestPolarizedInsertion(t *testing.T) {
 	if !dmt.RegisterAxiom(polPred9) {
 		t.Fatalf("Error: %s hasn't been registered as a rewrite rule.", polPred9.ToString())
 	}
+
+	// forall x, y. P(x) => forall z. Q(y, z): y is not bound by P(x)
+	polPred10 := AST.MakerAll(
+		Lib.MkListV[AST.TypedVar](x, y),
+		AST.MakerImp(
+			AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar())),
+			AST.MakerAll(Lib.MkListV[AST.TypedVar](z), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](y.ToBoundVar(), z.ToBoundVar()))),
+		),
+	)
+	if dmt.RegisterAxiom(polPred10) {
+		t.Fatalf("Error: %s has been registered as a rewrite rule when it shouldn't.", polPred10.ToString())
+	}
+}
+
+// An implication with one atomic side refused keeps its other rule and stays in the problem.
+func TestPolarizedOneSidedImplication(t *testing.T) {
+	initPolarizedDMT()
+
+	// forall x, y. P(x) => Q(x, y): only ~Q(x, y) -> ~P(x) binds every variable
+	polPred := AST.MakerAll(
+		Lib.MkListV[AST.TypedVar](x, y),
+		AST.MakerImp(
+			AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar())),
+			AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar(), y.ToBoundVar())),
+		),
+	)
+	if dmt.RegisterAxiom(polPred) {
+		t.Fatalf("Error: %s has left the problem when one of its rules is missing.", polPred.ToString())
+	}
+	if dmt.GetRegisteredAxioms().Len() != 1 {
+		t.Fatalf("Error: %s is not listed among the axioms that gave a rule.", polPred.ToString())
+	}
+
+	form := AST.MakerNot(AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, a)))
+	substs, err := dmt.Rewrite(form)
+	expected := AST.MakerNot(AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a)))
+	if err != nil || len(substs) != 1 || !Lib.ListMem[AST.Form](expected, instantiated(substs[0])) {
+		t.Fatalf("Error: %s has not been rewritten into %s.", form.ToString(), expected.ToString())
+	}
 }
 
 /**

@@ -253,6 +253,18 @@ func TestEquRegistration(t *testing.T) {
 		t.Fatalf("Error: %s has been registered as a rewrite rule when it shouldn't (equalities are not registered).", eqPred11.ToString())
 	}
 
+	// forall x, y. P(x) <=> forall z. Q(y, z): y is not bound by P(x)
+	equPred12 := AST.MakerAll(
+		Lib.MkListV[AST.TypedVar](x, y),
+		AST.MakerEqu(
+			AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar())),
+			AST.MakerAll(Lib.MkListV[AST.TypedVar](z), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](y.ToBoundVar(), z.ToBoundVar()))),
+		),
+	)
+	if dmt.RegisterAxiom(equPred12) {
+		t.Fatalf("Error: %s has been registered as a rewrite rule when it shouldn't.", equPred12.ToString())
+	}
+
 }
 
 /**
