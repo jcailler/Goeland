@@ -381,8 +381,11 @@ func DispatchSubst(
 		}
 
 		if !removedSubs.Empty() {
-			subsWithMM.Add(Lib.ListEquals, removedSubs)
-			subsWithMMUncleared.Add(Lib.ListEquals, subs)
+			// The two lists are read by index, so a closing whose cleared part is already in is left out of both.
+			if !subsWithMM.Contains(removedSubs, Lib.ListEquals) {
+				subsWithMM.Append(removedSubs)
+				subsWithMMUncleared.Append(subs)
+			}
 		} else {
 			subsWithoutMM.Add(Lib.ListEquals, subs)
 		}

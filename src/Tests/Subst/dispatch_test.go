@@ -145,3 +145,29 @@ func TestMetaNestedInAValueIsCollected(t *testing.T) {
 		t.Fatal("the key Y is missing from the substitution's metavariables")
 	}
 }
+
+// Closings that differ only on a leaf's meta share their cleared part, and each stays paired with its full closing (KRS202+1).
+func TestClearedAndFullClosingsStayAligned(t *testing.T) {
+	AST.Init()
+
+	c := AST.MakerMeta("C", 1, AST.TIndividual())
+	i := AST.MakerMeta("I", 2, AST.TIndividual())
+	mm := Lib.EmptySet[AST.Meta]().Add(c)
+
+	cleared, full, _ := Core.DispatchSubst(Lib.MkListV(
+		mixed([2]any{i, fn("i1")}, [2]any{c, fn("a")}),
+		mixed([2]any{i, fn("i2")}, [2]any{c, fn("a")}),
+		mixed([2]any{i, fn("i3")}, [2]any{c, fn("b")}),
+	), mm)
+
+	if cleared.Len() != full.Len() {
+		t.Fatalf("%d cleared closings for %d full ones", cleared.Len(), full.Len())
+	}
+	for k := range cleared.GetSlice() {
+		key, _ := bound(t, cleared.At(k), c)
+		value, _ := bound(t, full.At(k), c)
+		if !key.Equals(value) {
+			t.Fatalf("closing %d binds C to %s in its key and to %s in full", k, key.ToString(), value.ToString())
+		}
+	}
+}
