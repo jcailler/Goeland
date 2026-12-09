@@ -60,10 +60,11 @@ func rewriteMapInsertion(polarity bool, key string, val AST.Form) {
 	rewriteMap := selectFromPolarity(polarity, positiveRewrite, negativeRewrite)
 
 	if _, ok := rewriteMap[key]; !ok {
-		rewriteMap[key] = Lib.NewList[AST.Form]()
+		rewriteMap[key] = Lib.NewList[Lib.Pair[AST.Form, int]]()
 	}
 
+	// The axiom is registered right after its rules: its rank is the current length.
 	ls := rewriteMap[key]
-	ls.Append(val)
+	ls.Append(Lib.MkPair(val, registeredAxioms.Len()))
 	rewriteMap[key] = ls
 }

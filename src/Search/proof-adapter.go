@@ -143,20 +143,10 @@ func (proof TableauxProof) RewrittenWith() Lib.Option[AST.Form] {
 
 	dmt_axioms := dmt.GetRegisteredAxioms()
 	rewrite_id := proof[0].Id_dmt
-	form_opt := Lib.MkNone[AST.Form]()
-
-	for _, axiom := range dmt_axioms.GetSlice() {
-		end_form := axiom
-		for Glob.Is[AST.All](end_form) {
-			end_form = end_form.(AST.All).GetForm()
-		}
-		end_form = getAtomic(end_form)
-		if end_form.GetIndex() == rewrite_id {
-			form_opt = Lib.MkSome(axiom)
-		}
+	if proof[0].Rule != "Rewrite" || rewrite_id < 0 || rewrite_id >= dmt_axioms.Len() {
+		return Lib.MkNone[AST.Form]()
 	}
-
-	return form_opt
+	return Lib.MkSome(dmt_axioms.At(rewrite_id))
 }
 
 func (proof TableauxProof) TermGenerated() Lib.Option[Lib.Either[AST.Ty, AST.Term]] {
@@ -214,33 +204,6 @@ func (proof TableauxProof) ToString() string {
 // ----------------------------------------------------------------------------
 // Private utility functions
 // ----------------------------------------------------------------------------
-
-func getAtomic(f AST.Form) AST.Form {
-	switch nf := f.(type) {
-	case AST.Imp:
-		if pred, isPred := nf.GetF1().(AST.Pred); isPred {
-			return pred
-		}
-	case AST.Equ:
-		if pred, isPred := nf.GetF1().(AST.Pred); isPred {
-			return pred
-		}
-		if pred, isPred := nf.GetF2().(AST.Pred); isPred {
-			return pred
-		}
-	}
-
-	debug(
-		Lib.MkLazy(func() string {
-			return fmt.Sprintf(
-				"Tried to rewrite using %s, but no atomic formula can be found in this formula.",
-				f.ToString(),
-			)
-		}),
-	)
-	Glob.Anomaly(label, "Could not find rewritten atom")
-	return nil
-}
 
 func getReplacedVariable(form AST.Form) (AST.TypedVar, bool) {
 	get_first := func(vars Lib.List[AST.TypedVar]) (AST.TypedVar, bool) {

@@ -88,7 +88,7 @@ func getRewrittenFormulas(rewritten []Core.IntSubstAndForm, unif []Unif.Matching
 	return rewritten, nil
 }
 
-func addRewrittenFormulas(rewritten []Core.IntSubstAndForm, unif Unif.MatchingSubstitutions, atomic AST.Form, equivalence Lib.List[AST.Form]) []Core.IntSubstAndForm {
+func addRewrittenFormulas(rewritten []Core.IntSubstAndForm, unif Unif.MatchingSubstitutions, atomic AST.Form, equivalence Lib.List[Lib.Pair[AST.Form, int]]) []Core.IntSubstAndForm {
 	// Keep only useful substitutions
 	useful_subst := Unif.ToSubstitutions(
 		Core.RemoveElementWithoutMM(Unif.FromSubstitutions(unif.GetSubst()), atomic.GetMetas()),
@@ -104,7 +104,7 @@ func addRewrittenFormulas(rewritten []Core.IntSubstAndForm, unif Unif.MatchingSu
 
 	// Add each candidate to the rewrite slice with precedence order (Top/Bot are prioritized).
 	for _, rewrittenCandidate := range equivalence.GetSlice() {
-		rewritten = addUnifToAtomics(rewritten, rewrittenCandidate, filteredUnif)
+		rewritten = addUnifToAtomics(rewritten, rewrittenCandidate.Fst, rewrittenCandidate.Snd, filteredUnif)
 	}
 
 	return rewritten
@@ -134,16 +134,16 @@ func rewriteFailure(atomic AST.Form) []Core.IntSubstAndForm {
 	}
 }
 
-func addUnifToAtomics(atomics []Core.IntSubstAndForm, candidate AST.Form, unif Unif.MatchingSubstitutions) []Core.IntSubstAndForm {
+func addUnifToAtomics(atomics []Core.IntSubstAndForm, candidate AST.Form, axiom int, unif Unif.MatchingSubstitutions) []Core.IntSubstAndForm {
 	mixed := Lib.NewList[Unif.MixedSubstitution]()
 	for _, subst := range unif.GetSubst() {
 		mixed.Append(Unif.MkMixedFromSubst(subst))
 	}
 	substAndForm := Core.MakeSubstAndForm(mixed, Lib.MkListV(candidate))
 	if isBotOrTop(candidate) {
-		atomics = Core.InsertFirstIntSubstAndFormList(atomics, Core.MakeIntSubstAndForm(unif.GetForm().GetIndex(), substAndForm))
+		atomics = Core.InsertFirstIntSubstAndFormList(atomics, Core.MakeIntSubstAndForm(axiom, substAndForm))
 	} else {
-		atomics = append(atomics, Core.MakeIntSubstAndForm(unif.GetForm().GetIndex(), substAndForm))
+		atomics = append(atomics, Core.MakeIntSubstAndForm(axiom, substAndForm))
 	}
 	return atomics
 }
@@ -168,8 +168,8 @@ func sortUnifications(unifs []Unif.MatchingSubstitutions, polarity bool, atomic 
 }
 
 // Priority of substitutions: Top/Bottom > others
-func insert(sortedUnifs []Unif.MatchingSubstitutions, list Lib.List[AST.Form], unif Unif.MatchingSubstitutions) []Unif.MatchingSubstitutions {
-	if Lib.ListMem(AST.MakerTop().Copy(), list) || Lib.ListMem(AST.MakerBot().Copy(), list) {
+func insert(sortedUnifs []Unif.MatchingSubstitutions, list Lib.List[Lib.Pair[AST.Form, int]], unif Unif.MatchingSubstitutions) []Unif.MatchingSubstitutions {
+	if list.Any(func(rule Lib.Pair[AST.Form, int]) bool { return isBotOrTop(rule.Fst) }) {
 		sortedUnifs = insertFirst(sortedUnifs, unif)
 	} else {
 		sortedUnifs = append(sortedUnifs, unif)
@@ -226,25 +226,25 @@ func checkMetaAreFromSearch(metas Lib.Set[AST.Meta], subst Unif.Substitutions) b
 	return true
 }
 
-func getUnifiedEquivalence(atom AST.Form, subst Unif.Substitutions, polarity bool) (Lib.List[AST.Form], error) {
+func getUnifiedEquivalence(atom AST.Form, subst Unif.Substitutions, polarity bool) (Lib.List[Lib.Pair[AST.Form, int]], error) {
 	equivalence := findEquivalence(atom, polarity)
 	if equivalence.Empty() {
-		return Lib.NewList[AST.Form](),
+		return Lib.NewList[Lib.Pair[AST.Form, int]](),
 			fmt.Errorf(
 				"[DMT] Fatal error : no rewrite rule found when an unification has been found : %v",
 				atom.ToString(),
 			)
 	}
 
-	res := Lib.NewList[AST.Form]()
-	for _, f := range equivalence.GetSlice() {
-		res = Lib.ListAdd(res, substitute(f, subst))
+	res := Lib.NewList[Lib.Pair[AST.Form, int]]()
+	for _, rule := range equivalence.GetSlice() {
+		res.Append(Lib.MkPair(substitute(rule.Fst, subst), rule.Snd))
 	}
 
 	return res, nil
 }
 
-func findEquivalence(atom AST.Form, polarity bool) Lib.List[AST.Form] {
+func findEquivalence(atom AST.Form, polarity bool) Lib.List[Lib.Pair[AST.Form, int]] {
 	return selectFromPolarity(polarity, positiveRewrite, negativeRewrite)[atom.ToString()]
 }
 

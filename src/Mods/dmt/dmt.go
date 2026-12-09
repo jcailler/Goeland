@@ -46,8 +46,9 @@ import (
 	"github.com/GoelandProver/Goeland/Unif"
 )
 
-var positiveRewrite map[string]Lib.List[AST.Form] /* Stores rewrites of atoms with positive occurrences */
-var negativeRewrite map[string]Lib.List[AST.Form] /* Stores rewrites of atoms with negative occurrences */
+/* Rewrites of atoms with positive (negative) occurrences, with the rank of their axiom in registeredAxioms */
+var positiveRewrite map[string]Lib.List[Lib.Pair[AST.Form, int]]
+var negativeRewrite map[string]Lib.List[Lib.Pair[AST.Form, int]]
 
 var positiveTree Unif.DataStructure /* Matches atoms with positive occurrences */
 var negativeTree Unif.DataStructure /* Matches atoms with negative occurrences */
@@ -80,8 +81,8 @@ func InitPluginTests(polarized, presko bool) {
 }
 
 func initPluginGlobalVariables() {
-	positiveRewrite = make(map[string]Lib.List[AST.Form])
-	negativeRewrite = make(map[string]Lib.List[AST.Form])
+	positiveRewrite = make(map[string]Lib.List[Lib.Pair[AST.Form, int]])
+	negativeRewrite = make(map[string]Lib.List[Lib.Pair[AST.Form, int]])
 	positiveTree = Unif.NewNode()
 	negativeTree = Unif.NewNode()
 

@@ -758,6 +758,14 @@ func TestMultipleAxiomDefinition(t *testing.T) {
 		!Lib.ListMem[AST.Form](AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](y.ToBoundVar(), a))), forms) {
 		t.Fatalf("Error: %s has not been rewritten as expected. Actual: %s.", form.ToString(), forms.ToString(AST.Form.ToString, ", ", "[]"))
 	}
+
+	// Each rewriting names the axiom it comes from.
+	for _, s := range substs {
+		axiom := dmt.GetRegisteredAxioms().At(s.GetId_rewrite()).(AST.Equ)
+		if !axiom.GetF2().Equals(s.GetSaf().GetForm().At(0)) {
+			t.Fatalf("Error: %s was rewritten into %s by %s.", form.ToString(), s.GetSaf().GetForm().At(0).ToString(), axiom.ToString())
+		}
+	}
 }
 
 func TestMultipleAxiomDefinition2(t *testing.T) {
@@ -867,6 +875,29 @@ func TestRewriteTwice(t *testing.T) {
 		if metas.Cardinal() != 2 || !metas.Contains(X) || !metas.Contains(Y) {
 			t.Fatalf("Error: rewriting %s #%d gave %s.", form.ToString(), i, metas.Elements().ToString(AST.Meta.ToString, ", ", "{}"))
 		}
+	}
+}
+
+// Only a rewriting step names the axiom it rewrites with.
+func TestRewrittenWithOnlyOnRewrite(t *testing.T) {
+	initDMT()
+	// forall x.P(x) <=> forall y.Q(x, y)
+	equPred := AST.MakerAll(
+		Lib.MkListV[AST.TypedVar](x),
+		AST.MakerEqu(
+			AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar())),
+			AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar(), y.ToBoundVar()))),
+		),
+	)
+	if !dmt.RegisterAxiom(equPred) {
+		t.Fatalf("Error: %s hasn't been registered as a rewrite rule.", equPred.ToString())
+	}
+
+	if _, isSome := (Search.TableauxProof{Search.ProofStruct{Rule: "GAMMA_FORALL"}}).RewrittenWith().(Lib.Some[AST.Form]); isSome {
+		t.Fatalf("Error: a gamma step names an axiom it rewrites with.")
+	}
+	if _, isSome := (Search.TableauxProof{Search.ProofStruct{Rule: "Rewrite"}}).RewrittenWith().(Lib.Some[AST.Form]); !isSome {
+		t.Fatalf("Error: a rewriting step names no axiom.")
 	}
 }
 
