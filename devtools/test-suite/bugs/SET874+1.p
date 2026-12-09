@@ -1,3 +1,5 @@
+% result: VALID
+% timeout: 30
 % Bug all proof output
 %------------------------------------------------------------------------------
 % File     : SET874+1 : TPTP v9.2.1. Released v3.2.0.
