@@ -93,7 +93,7 @@ func ReplaceOccurrence(
 
 	for i := range tl.GetSlice() {
 		// FIXME: should [res.At(i)] be copied? I don't think so but we'll see.
-		trm := tl.At(i).ReplaceSubTermBy(replaceThis, withThis)
+		trm := tl.At(i).ReplaceAllSubTerm(replaceThis, withThis)
 		if !trm.Equals(tl.At(i)) {
 			hasUpdated = true
 		}

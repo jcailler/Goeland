@@ -56,6 +56,7 @@ type Term interface {
 	GetSubTerms() Lib.Set[Term]
 	GetSymbols() Lib.Set[Id]
 	ReplaceSubTermBy(original_term, new_term Term) Term
+	ReplaceAllSubTerm(original_term, new_term Term) Term
 	SubstTy(old TyGenVar, new Ty) Term
 	Less(any) bool
 }

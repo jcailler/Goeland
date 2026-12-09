@@ -75,6 +75,10 @@ func (i Id) ReplaceSubTermBy(original_term, new_term Term) Term {
 	return i
 }
 
+func (i Id) ReplaceAllSubTerm(original_term, new_term Term) Term {
+	return i.ReplaceSubTermBy(original_term, new_term)
+}
+
 func (i Id) SubstTy(TyGenVar, Ty) Term { return i }
 
 func (i Id) GetSubTerms() Lib.Set[Term] {
@@ -308,6 +312,10 @@ func (v Var) ReplaceSubTermBy(original_term, new_term Term) Term {
 	return v
 }
 
+func (v Var) ReplaceAllSubTerm(original_term, new_term Term) Term {
+	return v.ReplaceSubTermBy(original_term, new_term)
+}
+
 func (v Var) SubstTy(TyGenVar, Ty) Term { return v }
 
 func (v Var) Less(u any) bool {
@@ -360,6 +368,10 @@ func (m Meta) ReplaceSubTermBy(original_term, new_term Term) Term {
 		return new_term.Copy()
 	}
 	return m
+}
+
+func (m Meta) ReplaceAllSubTerm(original_term, new_term Term) Term {
+	return m.ReplaceSubTermBy(original_term, new_term)
 }
 
 func (m Meta) SubstTy(TyGenVar, Ty) Term { return m }
