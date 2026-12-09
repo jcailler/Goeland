@@ -302,6 +302,7 @@ func (lexer *TPTPLex) isPredicate() (int, bool) {
 	case '!': // !=
 		if lexer.checkAdvance('=') {
 			word = "!="
+			containsEquality = true
 		}
 	case '=':
 		containsEquality = true
