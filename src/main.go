@@ -164,7 +164,7 @@ func presearchLoader() (AST.Form, int) {
 	containsEquality = containsEquality || contEq
 
 	if !containsEquality {
-		Glob.SetPlugin("equality", false)
+		Glob.SetEqReasoning(false)
 		Glob.PrintInfo("EQU", "Plugin Equality disabled")
 	}
 

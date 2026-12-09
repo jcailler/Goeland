@@ -399,7 +399,7 @@ func (ds *destructiveSearch) ProofSearch(father_id uint64, st State, cha Communi
 		}
 
 		// Equality reasoning reads the (in)equalities from the trees, so it runs after the insertion.
-		if EagerEq || (len(st.GetAlpha()) == 0 && len(st.GetDelta()) == 0 && len(st.GetBeta()) == 0) {
+		if Glob.IsEqReasoning() && (EagerEq || (len(st.GetAlpha()) == 0 && len(st.GetDelta()) == 0 && len(st.GetBeta()) == 0)) {
 			if TryEquality(atomics_dmt, st, step_atomics, father_id, cha, node_id, original_node_id) {
 				return
 			}
@@ -1406,7 +1406,7 @@ func (ds *destructiveSearch) manageReintroductionRules(fatherId uint64, state St
 
 	currentMTR := -1
 
-	if TryEqualityAtReintroduction(state, newAtomics, fatherId, c, currentNodeId, originalNodeId) {
+	if Glob.IsEqReasoning() && TryEqualityAtReintroduction(state, newAtomics, fatherId, c, currentNodeId, originalNodeId) {
 		return
 	}
 
