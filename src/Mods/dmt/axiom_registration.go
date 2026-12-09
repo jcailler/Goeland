@@ -77,7 +77,7 @@ func instanciateForalls(axiom AST.Form) AST.Form {
 }
 
 func addPosRewriteRule(axiom AST.Form, cons AST.Form) {
-	simplifiedAxiom := AST.RemoveNeg(axiom)
+	simplifiedAxiom, cons := renameRuleMetas(AST.RemoveNeg(axiom), cons)
 	positiveTree = positiveTree.InsertFormulaListToDataStructure(
 		Lib.MkListV(simplifiedAxiom),
 	)
@@ -85,7 +85,7 @@ func addPosRewriteRule(axiom AST.Form, cons AST.Form) {
 }
 
 func addNegRewriteRule(axiom AST.Form, cons AST.Form) {
-	simplifiedAxiom := AST.RemoveNeg(axiom)
+	simplifiedAxiom, cons := renameRuleMetas(AST.RemoveNeg(axiom), cons)
 	negativeTree = negativeTree.InsertFormulaListToDataStructure(
 		Lib.MkListV(simplifiedAxiom),
 	)
@@ -97,7 +97,7 @@ func addRewriteRule(axiom AST.Form, cons AST.Form, polarity bool) {
 		cons = Core.Skolemize(cons, Lib.ListMap(cons.GetMetas().Elements(), Glob.To[AST.Term]))
 	}
 	printDebugRewriteRule(polarity, axiom, cons)
-	rewriteMapInsertion(polarity, axiom.ToString(), cons)
+	rewriteMapInsertion(polarity, axiom, cons)
 }
 
 func printDebugRewriteRule(polarity bool, axiom, cons AST.Form) {

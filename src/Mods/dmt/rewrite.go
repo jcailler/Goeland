@@ -153,14 +153,11 @@ func isBotOrTop(form AST.Form) bool {
 }
 
 func sortUnifications(unifs []Unif.MatchingSubstitutions, polarity bool, atomic AST.Form) []Unif.MatchingSubstitutions {
-	rewriteMap := selectFromPolarity(polarity, positiveRewrite, negativeRewrite)
-
 	sortedUnifs := []Unif.MatchingSubstitutions{}
 	for _, unif := range unifs {
 		// Check if th esubstitution is a filter
 		if isFiltering(unif) {
-			str := unif.GetForm().ToString()
-			sortedUnifs = insert(sortedUnifs, rewriteMap[str], unif)
+			sortedUnifs = insert(sortedUnifs, findEquivalence(unif.GetForm(), polarity), unif)
 		}
 	}
 
@@ -244,8 +241,10 @@ func getUnifiedEquivalence(atom AST.Form, subst Unif.Substitutions, polarity boo
 	return res, nil
 }
 
+// The consequents of the rules whose pattern is the atom itself, so two patterns that only print alike stay apart.
 func findEquivalence(atom AST.Form, polarity bool) Lib.List[Lib.Pair[AST.Form, int]] {
-	return selectFromPolarity(polarity, positiveRewrite, negativeRewrite)[atom.ToString()]
+	rules := selectFromPolarity(polarity, positiveRewrite, negativeRewrite)
+	return Lib.Pr2(rules.Filter(func(rule Lib.Pair[AST.Form, Lib.Pair[AST.Form, int]]) bool { return rule.Fst.Equals(atom) }))
 }
 
 // End of supportive functions.

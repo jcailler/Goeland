@@ -46,9 +46,9 @@ import (
 	"github.com/GoelandProver/Goeland/Unif"
 )
 
-/* Rewrites of atoms with positive (negative) occurrences, with the rank of their axiom in registeredAxioms */
-var positiveRewrite map[string]Lib.List[Lib.Pair[AST.Form, int]]
-var negativeRewrite map[string]Lib.List[Lib.Pair[AST.Form, int]]
+/* Rules for atoms with positive (negative) occurrences: a pattern, then a consequent with the rank of its axiom in registeredAxioms */
+var positiveRewrite Lib.List[Lib.Pair[AST.Form, Lib.Pair[AST.Form, int]]]
+var negativeRewrite Lib.List[Lib.Pair[AST.Form, Lib.Pair[AST.Form, int]]]
 
 var positiveTree Unif.DataStructure /* Matches atoms with positive occurrences */
 var negativeTree Unif.DataStructure /* Matches atoms with negative occurrences */
@@ -60,6 +60,9 @@ var flagPolarized = flag.Bool("polarized", false, "Activate polarized DMT")
 var flagPresko = flag.Bool("presko", false, "Activate preskolemization on DMT")
 
 var registeredAxioms Lib.List[AST.Form]
+
+/* The metavariables of the rules, one per rank in a pattern and type */
+var reservedMetas map[string]AST.Meta
 
 /**
  * Base function needed to initialize any plugin of Goéland.
@@ -81,12 +84,13 @@ func InitPluginTests(polarized, presko bool) {
 }
 
 func initPluginGlobalVariables() {
-	positiveRewrite = make(map[string]Lib.List[Lib.Pair[AST.Form, int]])
-	negativeRewrite = make(map[string]Lib.List[Lib.Pair[AST.Form, int]])
+	positiveRewrite = Lib.NewList[Lib.Pair[AST.Form, Lib.Pair[AST.Form, int]]]()
+	negativeRewrite = Lib.NewList[Lib.Pair[AST.Form, Lib.Pair[AST.Form, int]]]()
 	positiveTree = Unif.NewNode()
 	negativeTree = Unif.NewNode()
 
 	registeredAxioms = Lib.NewList[AST.Form]()
+	reservedMetas = make(map[string]AST.Meta)
 }
 
 /**

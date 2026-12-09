@@ -37,6 +37,7 @@
 package dmt
 
 import (
+	"fmt"
 	"github.com/GoelandProver/Goeland/AST"
 	"github.com/GoelandProver/Goeland/Lib"
 )
@@ -56,15 +57,31 @@ func selectFromPolarity[T any](polarity bool, positive, negative T) T {
 	return negative
 }
 
-func rewriteMapInsertion(polarity bool, key string, val AST.Form) {
-	rewriteMap := selectFromPolarity(polarity, positiveRewrite, negativeRewrite)
-
-	if _, ok := rewriteMap[key]; !ok {
-		rewriteMap[key] = Lib.NewList[Lib.Pair[AST.Form, int]]()
+// The metavariables of a rule become reserved ones, numbered in order of appearance in its pattern.
+func renameRuleMetas(pattern, cons AST.Form) (AST.Form, AST.Form) {
+	renamed := map[int]bool{}
+	for _, meta := range pattern.(AST.Pred).GetMetaList().GetSlice() {
+		if !renamed[meta.GetIndex()] {
+			reserved := reservedMeta(len(renamed), meta.GetTy())
+			renamed[meta.GetIndex()] = true
+			pattern = pattern.ReplaceMetaByTerm(meta, reserved)
+			cons = cons.ReplaceMetaByTerm(meta, reserved)
+		}
 	}
+	return pattern, cons
+}
+
+func reservedMeta(rank int, ty AST.Ty) AST.Meta {
+	key := fmt.Sprintf("%d %s", rank, ty.ToString())
+	if _, ok := reservedMetas[key]; !ok {
+		reservedMetas[key] = AST.MakerMeta(fmt.Sprintf("_V%d", rank), -1, ty)
+	}
+	return reservedMetas[key]
+}
+
+func rewriteMapInsertion(polarity bool, pattern AST.Form, val AST.Form) {
+	rules := selectFromPolarity(polarity, &positiveRewrite, &negativeRewrite)
 
 	// The axiom is registered right after its rules: its rank is the current length.
-	ls := rewriteMap[key]
-	ls.Append(Lib.MkPair(val, registeredAxioms.Len()))
-	rewriteMap[key] = ls
+	rules.Append(Lib.MkPair(pattern, Lib.MkPair(val, registeredAxioms.Len())))
 }

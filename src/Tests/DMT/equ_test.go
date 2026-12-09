@@ -901,6 +901,52 @@ func TestRewrittenWithOnlyOnRewrite(t *testing.T) {
 	}
 }
 
+// The DMT does not type its axioms, so P(_V0) on $i and on color print alike but keep their own consequents.
+func TestSameRankOtherType(t *testing.T) {
+	initDMT()
+	color := AST.MkTyConst("color")
+	typing.AddToGlobalEnv("color", AST.TType())
+	typing.AddToGlobalEnv("R", AST.MkTyFunc(AST.MkTyProd(Lib.MkListV(color)), AST.TProp()))
+	R := AST.MakerId("R")
+	z := AST.MakerTypedVar("z", color)
+
+	// forall x.P(x) <=> forall y.Q(x, y)
+	iDef := AST.MakerAll(
+		Lib.MkListV[AST.TypedVar](x),
+		AST.MakerEqu(
+			AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar())),
+			AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar(), y.ToBoundVar()))),
+		),
+	)
+	// forall z:color. P(z) <=> (R(z) & R(z))
+	colorDef := AST.MakerAll(
+		Lib.MkListV[AST.TypedVar](z),
+		AST.MakerEqu(
+			AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](z.ToBoundVar())),
+			AST.MakerAnd(Lib.MkListV[AST.Form](
+				AST.MakerPred(R, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](z.ToBoundVar())),
+				AST.MakerPred(R, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](z.ToBoundVar())),
+			)),
+		),
+	)
+	for _, axiom := range []AST.Form{iDef, colorDef} {
+		if !dmt.RegisterAxiom(axiom) {
+			t.Fatalf("Error: %s hasn't been registered as a rewrite rule.", axiom.ToString())
+		}
+	}
+
+	form := AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a))
+	substs, err := dmt.Rewrite(form)
+	if err != nil {
+		t.Fatalf("Error: %s not found in the rewrite tree when it should.", form.ToString())
+	}
+	for _, s := range substs {
+		if rewritten := instantiated(s).At(0); !rewritten.GetMetas().IsEmpty() {
+			t.Fatalf("Error: %s was rewritten into %s, which holds a metavariable of another rule.", form.ToString(), rewritten.ToString())
+		}
+	}
+}
+
 /**
  * This function tests the error that should be returned if something is not in the rewrite tree
  **/
