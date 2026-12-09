@@ -385,9 +385,22 @@ func rewriteStep(
 		))
 	}
 
-	resultingString := fmt.Sprintf("rewrite %s in %s.", introName(actualIndex), introName(target))
+	direction := ""
+	if headOnTheRight(rewriteForm) {
+		direction = "<- "
+	}
+	resultingString := fmt.Sprintf("rewrite %s%s in %s.", direction, introName(actualIndex), introName(target))
 	hypotheses.Upd(target, replacementForm)
 	return resultingString, []Lib.List[AST.Form]{hypotheses}
+}
+
+// Rocq rewrites from left to right, so a rule whose head is the right side of its equivalence needs <-.
+func headOnTheRight(rule AST.Form) bool {
+	for Glob.Is[AST.All](rule) {
+		rule = rule.(AST.All).GetForm()
+	}
+	equ, isEqu := rule.(AST.Equ)
+	return isEqu && !dmt.IsHead(equ.GetF1())
 }
 
 // Prints the theorem's name & properly formats the first formula.
