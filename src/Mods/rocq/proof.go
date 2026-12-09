@@ -385,22 +385,41 @@ func rewriteStep(
 		))
 	}
 
+	head, onTheRight := ruleHead(rewriteForm)
 	direction := ""
-	if headOnTheRight(rewriteForm) {
+	if onTheRight {
 		direction = "<- "
 	}
+
+	// A negated head only rewrites a negated atom, so P(a) is first restated as ~~P(a).
+	if Glob.Is[AST.Not](head) && !Glob.Is[AST.Not](hypotheses.At(target)) {
+		var notnot int
+		notnot, hypotheses = introduce(replacementForm, hypotheses)
+		resultingString := fmt.Sprintf(
+			"pose proof (goeland_notnot _ %s) as %s. rewrite %s%s in %s.",
+			introName(target), introName(notnot), direction, introName(actualIndex), introName(notnot),
+		)
+		return resultingString, []Lib.List[AST.Form]{hypotheses}
+	}
+
 	resultingString := fmt.Sprintf("rewrite %s%s in %s.", direction, introName(actualIndex), introName(target))
 	hypotheses.Upd(target, replacementForm)
 	return resultingString, []Lib.List[AST.Form]{hypotheses}
 }
 
-// Rocq rewrites from left to right, so a rule whose head is the right side of its equivalence needs <-.
-func headOnTheRight(rule AST.Form) bool {
+// ruleHead gives a rule's head and whether it is the right side of its equivalence, which Rocq rewrites with <-.
+func ruleHead(rule AST.Form) (AST.Form, bool) {
 	for Glob.Is[AST.All](rule) {
 		rule = rule.(AST.All).GetForm()
 	}
 	equ, isEqu := rule.(AST.Equ)
-	return isEqu && !dmt.IsHead(equ.GetF1())
+	if !isEqu {
+		return rule, false
+	}
+	if dmt.IsHead(equ.GetF1()) {
+		return equ.GetF1(), false
+	}
+	return equ.GetF2(), true
 }
 
 // Prints the theorem's name & properly formats the first formula.
