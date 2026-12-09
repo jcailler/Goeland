@@ -162,88 +162,91 @@ func (m *Machine) trySubstituteMeta(i AST.Term, j AST.Term) Status {
 	return Status(SUCCESS)
 }
 
+/* AddUnification unifies term1 and term2 under subst with Robinson's algorithm, or returns Failure. */
 func AddUnification(term1, term2 AST.Term, subst Substitutions) Substitutions {
-	debug(
-		Lib.MkLazy(func() string {
-			return fmt.Sprintf(
-				"Add unification : %v and %v to %v",
-				term1.ToString(),
-				term2.ToString(),
-				subst.ToString())
-		}),
-	)
-	// unify with ct only if the term already has an unification or if there is 2 fun. Just add it and eliminate otherwise.
-	t1v, _ := subst.Get(term1.ToMeta())
-	t2v, _ := subst.Get(term2.ToMeta())
-	if (term1.IsMeta() && HasSubst(subst, term1.ToMeta()) && !t1v.Equals(term2)) ||
-		(term2.IsMeta() && HasSubst(subst, term2.ToMeta()) && !t2v.Equals(term1)) ||
-		(term1.IsFun() && term2.IsFun()) {
-		m := makeMachine()
-		m.meta = subst.Copy()
-		if m.addUnifications(term1, term2) == SUCCESS {
-			return m.meta
-		} else {
-			return Failure()
-		}
-	} else {
-		switch {
-		case term1.IsMeta():
-			subst.Set(term1.ToMeta(), term2)
-			EliminateMeta(&subst)
-			Eliminate(&subst)
-			return subst
-		case term2.IsMeta():
-			subst.Set(term2.ToMeta(), term1)
-			EliminateMeta(&subst)
-			Eliminate(&subst)
-			return subst
-		default:
-			return Failure()
-		}
+	s := subst.Copy()
+	if !unifyInto(term1, term2, &s) {
+		return Failure()
 	}
+	EliminateMeta(&s)
+	Eliminate(&s)
+	return s
 }
 
-/* Adds the unifications found to the meta substitutions from running the algorithm on term1 and term2. */
-func (m *Machine) addUnifications(term1, term2 AST.Term) Status {
-	debug(
-		Lib.MkLazy(func() string {
-			return fmt.Sprintf(
-				"add unification : %v and %v",
-				term1.ToString(),
-				term2.ToString())
-		}),
-	)
-	meta := tryUnification(term1.Copy(), term2.Copy(), m.meta.Copy()) // Return empty or an array of 1 matching substitution, which is m.meta improved wit (term1, term2)
-
-	if len(meta) == 0 {
-		return Status(ERROR)
-	} else {
-		m.meta = meta[0].GetSubst()
-		EliminateMeta(&m.meta)
-		Eliminate(&m.meta)
+// walk follows the bindings at the top of t; depth stops on a cyclic substitution.
+func walk(t AST.Term, s Substitutions, depth int) (AST.Term, int, bool) {
+	for t.IsMeta() {
+		value, index := s.Get(t.ToMeta())
+		if index == -1 || value.Equals(t) {
+			return t, depth, true
+		}
+		depth++
+		if depth > len(s) {
+			return t, depth, false
+		}
+		t = value
 	}
-
-	return Status(SUCCESS)
+	return t, depth, true
 }
 
-/* Tries to unify term1 with term2, depending on the substitutions already found by the parent unification process. */
-func tryUnification(term1, term2 AST.Term, meta Substitutions) []MatchingSubstitutions {
-	debug(
-		Lib.MkLazy(func() string {
-			return fmt.Sprintf(
-				"Try unification : %v and %v",
-				term1.ToString(),
-				term2.ToString())
-		}),
-	)
-	aux := makeMachine()
-	aux.terms = Lib.MkListV(term2)
-	aux.meta = meta
+/* occursUnder reports whether m occurs in t once s is applied to t. */
+func occursUnder(m AST.Meta, t AST.Term, s Substitutions, depth int) bool {
+	t, depth, ok := walk(t, s, depth)
+	if !ok {
+		return true
+	}
+	switch x := t.(type) {
+	case AST.Meta:
+		return x.Equals(m)
+	case AST.Fun:
+		for _, arg := range x.GetArgs().GetSlice() {
+			if occursUnder(m, arg, s, depth) {
+				return true
+			}
+		}
+	}
+	return false
+}
 
-	// add begin at the start and end at the end !
-	tree := makeBranch(ParseTerm(term1.Copy()))
-	res := aux.unifyAux(*tree)
-	return res
+/* unifyInto extends s so that t1 and t2 become equal, binding only unbound metavariables. */
+func unifyInto(t1, t2 AST.Term, s *Substitutions) bool {
+	a, _, okA := walk(t1, *s, 0)
+	b, _, okB := walk(t2, *s, 0)
+	if !okA || !okB {
+		return false
+	}
+	switch {
+	case a.IsMeta() && b.IsMeta() && a.ToMeta().Equals(b.ToMeta()):
+		return true
+	case a.IsMeta():
+		if occursUnder(a.ToMeta(), b, *s, 0) {
+			return false
+		}
+		s.Set(a.ToMeta(), b)
+		return true
+	case b.IsMeta():
+		if occursUnder(b.ToMeta(), a, *s, 0) {
+			return false
+		}
+		s.Set(b.ToMeta(), a)
+		return true
+	}
+	fa, isFunA := a.(AST.Fun)
+	fb, isFunB := b.(AST.Fun)
+	if !isFunA || !isFunB {
+		return a.Equals(b)
+	}
+	if !fa.GetID().Equals(fb.GetID()) ||
+		!Lib.ListEquals(fa.GetTyArgs(), fb.GetTyArgs()) ||
+		fa.GetArgs().Len() != fb.GetArgs().Len() {
+		return false
+	}
+	for i := range fa.GetArgs().GetSlice() {
+		if !unifyInto(fa.GetArgs().At(i), fb.GetArgs().At(i), s) {
+			return false
+		}
+	}
+	return true
 }
 
 /* Merge two valid substitutions */
