@@ -610,25 +610,6 @@ func (ds *destructiveSearch) waitFather(father_id uint64, st State, c Communicat
 			meta_to_reintroduce_from_subt := retrieveMetaFromSubst(father_subst)
 			new_meta_to_reintroduce := Glob.InterIntList(meta_to_reintroduce, meta_to_reintroduce_from_subt)
 
-			// Special case: the current node is a rewriting node.
-			// As such, this rule can not be applied back.
-			// Thus, we always need to put the rewrite rule in first, so apply subst on it + no overwrite
-			is_rewrite := st.GetCurrentProof().Rule == "Rewrite"
-
-			if is_rewrite {
-				prf := st.GetCurrentProof()
-				prf.Formula = Core.MakeFormAndTerm(
-					Core.ApplySubstitutionsOnFormula(father_subst, prf.Formula.GetForm()),
-					prf.Formula.Terms,
-				)
-				for i, test := range prf.Result_formulas {
-					prf.Result_formulas[i] = MakeIntFormAndTermsList(
-						test.GetI(),
-						Core.ApplySubstitutionsOnFormAndTermsList(father_subst, test.GetFL()),
-					)
-				}
-			}
-
 			st_copy := st.Copy()
 			st_copy.SetGlobUnifier(Core.MakeUnifier())
 
