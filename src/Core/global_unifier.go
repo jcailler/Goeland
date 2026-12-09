@@ -251,31 +251,6 @@ func (u *Unifier) Merge(other Unifier) {
 	debug(Lib.MkLazy(func() string { return fmt.Sprintf("After: %s", u.ToString()) }))
 }
 
-func (u *Unifier) PruneMetasInSubsts(metas Lib.Set[AST.Meta]) {
-	for i, unif := range u.localUnifiers {
-		for _, meta := range metas.Elements().GetSlice() {
-			index := Lib.MkNone[int]()
-			for j, subst := range unif.Fst.GetSlice() {
-				switch s := subst.Substitution().(type) {
-				case Lib.Some[Unif.Substitution]:
-					if s.Val.Key().Equals(meta) {
-						index = Lib.MkSome(j)
-					}
-				}
-			}
-			switch id := index.(type) {
-			case Lib.Some[int]:
-				u.localUnifiers[i].Fst.RemoveAt(id.Val)
-			}
-		}
-	}
-	newUnifiers := []Glob.Pair[substitutions, []substitutions]{}
-	for _, unif := range u.localUnifiers {
-		newUnifiers = appendNewUnifiersIfNeeded(newUnifiers, unif.Fst, unif.Snd)
-	}
-	u.localUnifiers = newUnifiers
-}
-
 /* A group keeps a single full substitution: those sharing a key differ only on metas the subtree hides. */
 func appendNewUnifiersIfNeeded(unifiers []Glob.Pair[substitutions, []substitutions], res substitutions, newUnifs []substitutions) []Glob.Pair[substitutions, []substitutions] {
 	if len(newUnifs) > 1 {

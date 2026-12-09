@@ -148,7 +148,6 @@ func (ds *destructiveSearch) childrenClosedByThemselves(args wcdArgs, proofChild
 	toMerge.AddSubstitutions(args.st.GetAppliedSubst().GetSubst(), args.st.GetAppliedSubst().GetSubst())
 	unifier := args.st.GetGlobUnifier()
 	unifier.Merge(toMerge)
-	unifier.PruneMetasInSubsts(args.st.GetMC())
 	args.st.SetGlobUnifier(unifier)
 
 	WriteExchanges(args.fatherId, args.st, nil, Core.MakeEmptySubstAndForm(), "WaitChildren - To father - all closed")
@@ -238,7 +237,6 @@ func (ds *destructiveSearch) passSubstToParent(args wcdArgs, proofChildren []Tab
 	toMerge.AddSubstitutions(args.st.GetAppliedSubst().GetSubst(), args.st.GetAppliedSubst().GetSubst())
 	unifier := args.st.GetGlobUnifier()
 	unifier.Merge(toMerge)
-	unifier.PruneMetasInSubsts(args.st.GetMC())
 	args.st.SetGlobUnifier(unifier)
 
 	resultingSubstsAndForms = Core.RemoveEmptySubstFromSubstAndFormList(resultingSubstsAndForms)
