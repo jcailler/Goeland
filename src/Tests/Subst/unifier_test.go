@@ -1,0 +1,83 @@
+/**
+* Copyright 2022 by the authors (see AUTHORS).
+*
+* Goéland is an automated theorem prover for first order logic.
+*
+* This software is governed by the CeCILL license under French law and
+* abiding by the rules of distribution of free software.  You can  use,
+* modify and/ or redistribute the software under the terms of the CeCILL
+* license as circulated by CEA, CNRS and INRIA at the following URL
+* "http://www.cecill.info".
+*
+* As a counterpart to the access to the source code and  rights to copy,
+* modify and redistribute granted by the license, users are provided only
+* with a limited warranty  and the software's author,  the holder of the
+* economic rights,  and the successive licensors  have only  limited
+* liability.
+*
+* In this respect, the user's attention is drawn to the risks associated
+* with loading,  using,  modifying and/or developing or reproducing the
+* software by the user in light of its specific status of free software,
+* that may mean  that it is complicated to manipulate,  and  that  also
+* therefore means  that it is reserved for developers  and  experienced
+* professionals having in-depth computer knowledge. Users are therefore
+* encouraged to load and test the software's suitability as regards their
+* requirements in conditions enabling the security of their systems and/or
+* data to be ensured and,  more generally, to use and operate it in the
+* same conditions as regards security.
+*
+* The fact that you are presently reading this means that you have had
+* knowledge of the CeCILL license and that you accept its terms.
+**/
+
+package tests_subst
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/GoelandProver/Goeland/AST"
+	"github.com/GoelandProver/Goeland/Core"
+	"github.com/GoelandProver/Goeland/Glob"
+	"github.com/GoelandProver/Goeland/Lib"
+	"github.com/GoelandProver/Goeland/Unif"
+)
+
+// A node knows Y and W from its mother and introduced X, which nothing it sends up mentions.
+func hiddenMetaUnifiers() (Core.Unifier, Core.Unifier, AST.Meta, Lib.Set[AST.Meta]) {
+	x := AST.MakerMeta("X", 1, AST.TIndividual())
+	y := AST.MakerMeta("Y", 2, AST.TIndividual())
+	w := AST.MakerMeta("W", 3, AST.TIndividual())
+
+	node, sibling := Core.MakeUnifier(), Core.MakeUnifier()
+	for _, s := range []Lib.List[Unif.MixedSubstitution]{
+		mixed([2]any{y, fn("c")}, [2]any{x, fn("a")}),
+		mixed([2]any{y, fn("c")}, [2]any{x, fn("b")}),
+	} {
+		node.AddSubstitutions(s, s)
+	}
+	for _, s := range []Lib.List[Unif.MixedSubstitution]{
+		mixed([2]any{w, fn("d")}),
+		mixed([2]any{w, fn("e")}),
+	} {
+		sibling.AddSubstitutions(s, s)
+	}
+	return node, sibling, x, Lib.EmptySet[AST.Meta]().Add(y).Add(w)
+}
+
+// The father's merge drops X from the node's keys, so its two closings count once in the product.
+func TestFatherMergeDropsANodesHiddenMeta(t *testing.T) {
+	AST.Init()
+	Glob.SetProof(true)
+	defer Glob.SetProof(false)
+
+	node, sibling, x, known := hiddenMetaUnifiers()
+	merged := Core.MergeUnifierList([]Core.Unifier{node, sibling}, known)
+
+	if n := strings.Count(merged.ToString(), "-->"); n != 2 {
+		t.Fatalf("%d groups after the merge, 2 expected: X should have left the node's keys", n)
+	}
+	if _, ok := bound(t, merged.GetUnifier(), x); !ok {
+		t.Fatalf("X lost the value the proof reads")
+	}
+}
