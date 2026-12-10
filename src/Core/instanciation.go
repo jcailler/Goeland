@@ -88,12 +88,17 @@ func RealInstantiate(
 	} else {
 		meta := AST.MakerMeta(strings.ToUpper(v.GetName()), index, v.GetTy())
 		subForm = subForm.SubstituteVarByMeta(v.ToBoundVar(), meta)
-		terms = terms.Copy(AST.Term.Copy)
-		terms.Add(
-			AST.TermEquals,
-			Glob.To[AST.Term](meta),
-		)
-		m = Lib.MkSome(meta)
+		if subForm.GetMetas().Contains(meta) {
+			terms = terms.Copy(AST.Term.Copy)
+			terms.Add(
+				AST.TermEquals,
+				Glob.To[AST.Term](meta),
+			)
+			m = Lib.MkSome(meta)
+		} else {
+			// A vacuous quantifier: the metavariable would occur in no formula but join every later Skolem symbol.
+			m = Lib.MkNone[AST.Meta]()
+		}
 	}
 
 	if varList.Len() > 1 {
@@ -111,3 +116,30 @@ func RealInstantiate(
 
 	return MakeFormAndTerm(subForm, terms), m
 }
+
+/* IsVacuousGamma tells whether the first variable of a gamma formula occurs nowhere in its body. */
+func IsVacuousGamma(f AST.Form) bool {
+	var vars Lib.List[AST.TypedVar]
+	var body AST.Form
+	switch nf := f.(type) {
+	case AST.All:
+		vars, body = nf.GetVarList(), nf.GetForm()
+	case AST.Not:
+		ex, isEx := nf.GetForm().(AST.Ex)
+		if !isEx {
+			return false
+		}
+		vars, body = ex.GetVarList(), ex.GetForm()
+	default:
+		return false
+	}
+	if vars.Empty() || AST.IsTType(vars.At(0).GetTy()) {
+		return false
+	}
+	v := vars.At(0)
+	probe := AST.MakeMeta(vacuityProbeIndex, -1, "VACUITY_PROBE", -1, v.GetTy())
+	return !body.SubstituteVarByMeta(v.ToBoundVar(), probe).GetMetas().Contains(probe)
+}
+
+// An index no metavariable of the search ever gets (they count up from 0).
+const vacuityProbeIndex = -7

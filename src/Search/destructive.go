@@ -1382,6 +1382,18 @@ func (ds *destructiveSearch) manageGammaRules(fatherId uint64, state State, c Co
 	debug(Lib.MkLazy(func() string { return fmt.Sprintf("Rule applied on : %s", hdf.ToString()) }))
 	state.SetGamma(state.GetGamma()[1:])
 
+	// A vacuous quantifier is applied once, outside the reintroductions: its instance is always the body.
+	if Core.IsVacuousGamma(hdf.GetForm()) {
+		newFnts, _ := ApplyGammaRules(hdf, -1, &state)
+		state.SetLF(newFnts)
+		state.SetCurrentProofFormula(hdf)
+		childId := Glob.IncrCptNode()
+		state.SetCurrentProofResultFormulas([]IntFormAndTermsList{MakeIntFormAndTermsList(childId, newFnts)})
+		state.SetProof(append(state.GetProof(), state.GetCurrentProof()))
+		ds.ProofSearch(fatherId, state, c, Core.MakeEmptySubstAndForm(), childId, originalNodeId, []int{}, false)
+		return
+	}
+
 	// Update MetaGen
 	index, newMetaGen := Core.GetIndexMetaGenList(hdf, state.GetMetaGen())
 	state.SetMetaGen(newMetaGen)
