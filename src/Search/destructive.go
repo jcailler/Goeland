@@ -37,6 +37,7 @@ import (
 	"math/rand"
 	"reflect"
 	"runtime"
+	"slices"
 	"sort"
 
 	"github.com/GoelandProver/Goeland/AST"
@@ -474,7 +475,7 @@ func (ds *destructiveSearch) waitChildren(args wcdArgs) {
 				)
 			}),
 		)
-		status, substs, proofs, unifiers := ds.selectChildren(args.c, &args.children, args.currentSubst, args.childOrdering)
+		status, substs, proofs, unifiers := ds.selectChildren(args.c, &args.children, args.currentSubst, args.childOrdering, &args.closedChildren)
 		debug(
 			Lib.MkLazy(func() string {
 				return fmt.Sprintf(
@@ -704,9 +705,16 @@ Result :
 
 []Core.SubstAndForm : substitutions list
 */
-func (ds *destructiveSearch) selectChildren(father Communication, children *[]Communication, current_subst Core.SubstAndForm, child_order []int) (int, []Core.SubstAndForm, []TableauxProof, []Core.Unifier) {
+func (ds *destructiveSearch) selectChildren(father Communication, children *[]Communication, current_subst Core.SubstAndForm, child_order []int, closed_children *[]Result) (int, []Core.SubstAndForm, []TableauxProof, []Core.Unifier) {
 
 	proof_tab := make([]TableauxProof, len(child_order))
+	unifiers := []Core.Unifier{}
+
+	// The children that closed for good in a previous round do not answer again.
+	for _, res := range *closed_children {
+		proof_tab[slices.Index(child_order, res.getOriginalNodeId())] = res.getProof()
+		unifiers = append(unifiers, res.getUnifier())
+	}
 
 	// Select structure
 	cases := make([]reflect.SelectCase, len(*children)+1)
@@ -722,7 +730,6 @@ func (ds *destructiveSearch) selectChildren(father Communication, children *[]Co
 	result_int := ERROR
 	result_subst := []Core.SubstAndForm{}
 	common_substs := []Core.SubstAndForm{}
-	unifiers := []Core.Unifier{}
 
 	// Counters
 	cpt_children_returning_subst := 0
@@ -757,15 +764,7 @@ func (ds *destructiveSearch) selectChildren(father Communication, children *[]Co
 			cpt_remaining_children--
 			res := value.Interface().(Result)
 
-			index_children := -1
-			for i, children_node_id := range child_order {
-				if children_node_id == res.getOriginalNodeId() {
-					index_children = i
-					break
-				}
-			}
-
-			proof_tab[index_children] = res.getProof()
+			proof_tab[slices.Index(child_order, res.getOriginalNodeId())] = res.getProof()
 
 			// Remove children from waiting children
 			debug(
@@ -774,6 +773,9 @@ func (ds *destructiveSearch) selectChildren(father Communication, children *[]Co
 			if !res.need_answer {
 				debug(Lib.MkLazy(func() string { return fmt.Sprintf("Child %v die", res.id) }))
 				delayed_removals = delayed_removals.Add(Lib.MkInt(index))
+				if res.closed {
+					*closed_children = append(*closed_children, res)
+				}
 			}
 
 			// Manage the substitution sent by this child

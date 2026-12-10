@@ -57,6 +57,7 @@ type wcdArgs struct {
 	overwrite      bool
 	childOrdering  []int
 	toReintroduce  []int
+	closedChildren []Result // The children that closed for good, which do not answer again
 }
 
 func MakeWcdArgs(
@@ -74,7 +75,7 @@ func MakeWcdArgs(
 	childOrdering []int,
 	toReintroduce []int,
 ) wcdArgs {
-	return wcdArgs{fatherId, st, c, children, givenSubsts, currentSubst, substsBT, formsBT, nodeId, originalNodeId, overwrite, childOrdering, toReintroduce}
+	return wcdArgs{fatherId, st, c, children, givenSubsts, currentSubst, substsBT, formsBT, nodeId, originalNodeId, overwrite, childOrdering, toReintroduce, nil}
 }
 
 func (args wcdArgs) printDebugMessages() {
@@ -348,6 +349,7 @@ func (ds *destructiveSearch) manageBacktrackForDMT(args wcdArgs) {
 	args.children = []Communication{communicationChild}
 	args.overwrite = false
 	args.childOrdering = []int{childNode}
+	args.closedChildren = nil
 	args.currentSubst = nextSaF.GetSaf().ToSubstAndForm()
 
 	ds.waitChildren(args)

@@ -376,6 +376,38 @@ func TestSyntaxicTransformationOnTypedFormula(t *testing.T) {
 	}
 }
 
+// A child that closed for good keeps its proof and its unifier in its father's later rounds.
+func TestClosedChildKeepsItsProofInLaterRounds(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+	Core.InitDebugger()
+	Unif.InitDebugger()
+	x := AST.MakerMeta("X", -1, AST.TIndividual())
+	a := AST.MakerConst(AST.MakerId("a"))
+	father := Communication{make(chan bool), make(chan Result)}
+	waiting := Communication{make(chan bool), make(chan Result)}
+	closed := Communication{make(chan bool), make(chan Result)}
+	children := []Communication{waiting, closed}
+	closedChildren := []Result{}
+	answer := func(c Communication, id int, substs []Core.SubstAndForm) {
+		c.result <- Result{closed: true, need_answer: len(substs) > 0, original_node_id: id, proof: []ProofStruct{{Node_id: id}}, subst_list_for_father: substs}
+	}
+
+	ds := &destructiveSearch{}
+	go answer(waiting, 1, []Core.SubstAndForm{closing(x, a)})
+	go answer(closed, 2, nil)
+	ds.selectChildren(father, &children, Core.MakeEmptySubstAndForm(), []int{1, 2}, &closedChildren)
+	go answer(waiting, 1, []Core.SubstAndForm{closing(x, a)})
+	_, _, proofs, unifiers := ds.selectChildren(father, &children, Core.MakeEmptySubstAndForm(), []int{1, 2}, &closedChildren)
+
+	if len(proofs[1]) == 0 || proofs[1][0].Node_id != 2 {
+		t.Fatalf("the proof of the child that closed in the first round is lost: %v", proofs)
+	}
+	if len(unifiers) != 2 {
+		t.Fatalf("%d unifiers in the second round, want 2", len(unifiers))
+	}
+}
+
 func closing(m AST.Meta, t AST.Term) Core.SubstAndForm {
 	return Core.MakeSubstAndForm(
 		Lib.MkListV(Unif.MkMixedFromSubst(Unif.MakeSubstitution(m, t))),
