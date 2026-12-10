@@ -106,8 +106,11 @@ func RemoveElementWithoutMM(
 						res.Set(meta, typedTerm)
 
 					case relevantMetas.Contains(meta) &&
-						relevantMetas.Contains(typedTerm):
+						!relevantMetas.Contains(typedTerm):
+						// The local target becomes relevant, so whatever binds it further is reported too.
 						subst_to_reorganize.Set(meta, typedTerm)
+						relevantMetas = relevantMetas.Add(typedTerm)
+						hasChanged = true
 					}
 
 				default:
