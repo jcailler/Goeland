@@ -98,11 +98,11 @@ func replaceTermInTermList(
 					oldTerm,
 					newTerm,
 				)
-				newTermList.Upd(i, MakerFun(
+				newTermList.Upd(i, WithOrigin(MakerFun(
 					nf.GetP(),
 					nf.GetTyArgs(),
 					termList,
-				))
+				), nf.origin))
 				res = res || r
 			}
 		case Meta:

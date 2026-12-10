@@ -75,11 +75,11 @@ func MakeVar(i int, s string) Var {
 }
 
 func MakeMeta(index, occurence int, s string, f int, ty Ty) Meta {
-	return Meta{index, occurence, s, f, ty}
+	return Meta{index, occurence, s, f, ty, nil}
 }
 
 func MakeFun(p Id, ty_args Lib.List[Ty], args Lib.List[Term], metas Lib.Set[Meta]) Fun {
-	return Fun{p, ty_args, args, Lib.MkCache(metas, Fun.forceGetMetas)}
+	return Fun{p, ty_args, args, Lib.MkCache(metas, Fun.forceGetMetas), nil}
 }
 
 /*** Functions **/
@@ -107,4 +107,35 @@ func GetSymbol(tm Term) Lib.Option[Id] {
 		"Found a term that was neither a bound variable nor a free variable nor a function",
 	)
 	return Lib.MkNone[Id]()
+}
+
+// Origin returns the term [t] replaced when a substitution was applied, or [t] itself.
+func Origin(t Term) Term {
+	switch typed := t.(type) {
+	case Fun:
+		if typed.origin != nil {
+			return Origin(typed.origin)
+		}
+	case Meta:
+		if typed.origin != nil {
+			return Origin(typed.origin)
+		}
+	}
+	return t
+}
+
+// WithOrigin records that [t] replaced [original], keeping the earliest origin when substitutions compose.
+func WithOrigin(t Term, original Term) Term {
+	if original == nil || t.Equals(original) {
+		return t
+	}
+	switch typed := t.(type) {
+	case Fun:
+		typed.origin = original
+		return typed
+	case Meta:
+		typed.origin = original
+		return typed
+	}
+	return t
 }

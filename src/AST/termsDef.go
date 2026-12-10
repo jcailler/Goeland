@@ -123,6 +123,8 @@ type Fun struct {
 	tys   Lib.List[Ty]
 	args  Lib.List[Term]
 	metas Lib.Cache[Lib.Set[Meta], Fun]
+	// origin is the term this one replaced when a substitution was applied, nil if none.
+	origin Term
 }
 
 func (f Fun) ToString() string {
@@ -162,11 +164,14 @@ func (f Fun) Equals(t any) bool {
 }
 
 func (f Fun) Copy() Term {
-	return MakeFun(f.GetP(), Lib.ListCpy(f.GetTyArgs()), Lib.ListCpy(f.GetArgs()), f.metas.Raw())
+	res := MakeFun(f.GetP(), Lib.ListCpy(f.GetTyArgs()), Lib.ListCpy(f.GetArgs()), f.metas.Raw())
+	res.origin = f.origin
+	return res
 }
 
 func (f Fun) PointerCopy() *Fun {
 	nf := MakeFun(f.GetP(), f.GetTyArgs(), f.GetArgs(), f.metas.Raw())
+	nf.origin = f.origin
 	return &nf
 }
 
@@ -205,6 +210,7 @@ func (f Fun) ReplaceSubTermBy(oldTerm, newTerm Term) Term {
 	} else {
 		tl, res := replaceFirstOccurrenceTermList(f.GetArgs(), oldTerm, newTerm)
 		nf := MakeFun(f.GetID(), f.GetTyArgs(), tl, f.metas.Raw())
+		nf.origin = f.origin
 		if !res && !f.metas.NeedsUpd() {
 			nf.metas.AvoidUpd()
 		}
@@ -221,12 +227,14 @@ func (f Fun) SubstTy(old TyGenVar, new Ty) Term {
 		f.args,
 		func(t Term) Term { return t.SubstTy(old, new) },
 	)
-	return MakeFun(
+	nf := MakeFun(
 		f.GetID(),
 		typed_args,
 		args,
 		f.metas.Raw(),
 	)
+	nf.origin = f.origin
+	return nf
 }
 
 func (f Fun) ReplaceAllSubTerm(oldTerm, newTerm Term) Term {
@@ -235,6 +243,7 @@ func (f Fun) ReplaceAllSubTerm(oldTerm, newTerm Term) Term {
 	} else {
 		tl, res := ReplaceOccurrence(f.GetArgs(), oldTerm, newTerm)
 		nf := MakeFun(f.GetID(), f.GetTyArgs(), tl, f.metas.Raw())
+		nf.origin = f.origin
 		if !res && !f.metas.NeedsUpd() {
 			nf.metas.AvoidUpd()
 		}
@@ -337,6 +346,7 @@ type Meta struct {
 	name      string
 	formula   int
 	ty        Ty
+	origin    Term
 }
 
 func (m Meta) ToString() string { return printer.StrMeta(m.name, m.index) }
@@ -360,7 +370,9 @@ func (m Meta) Equals(t any) bool {
 }
 
 func (m Meta) Copy() Term {
-	return MakeMeta(m.GetIndex(), m.GetOccurence(), m.GetName(), m.GetFormula(), m.GetTy())
+	res := MakeMeta(m.GetIndex(), m.GetOccurence(), m.GetName(), m.GetFormula(), m.GetTy())
+	res.origin = m.origin
+	return res
 }
 
 func (m Meta) ReplaceSubTermBy(original_term, new_term Term) Term {
@@ -370,8 +382,12 @@ func (m Meta) ReplaceSubTermBy(original_term, new_term Term) Term {
 	return m
 }
 
+// ReplaceAllSubTerm applies a substitution, so the result remembers the metavariable it replaced.
 func (m Meta) ReplaceAllSubTerm(original_term, new_term Term) Term {
-	return m.ReplaceSubTermBy(original_term, new_term)
+	if m.Equals(original_term) {
+		return WithOrigin(new_term.Copy(), m)
+	}
+	return m
 }
 
 func (m Meta) SubstTy(TyGenVar, Ty) Term { return m }
