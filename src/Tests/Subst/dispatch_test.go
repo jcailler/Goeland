@@ -129,3 +129,19 @@ func TestUnrelatedBindingIsDropped(t *testing.T) {
 		t.Fatalf("W |-> a does not concern the father and must be dropped, got %d", kept.Len())
 	}
 }
+
+// The metavariables of a substitution's value count at any depth, X in s(s(X)) too.
+func TestMetaNestedInAValueIsCollected(t *testing.T) {
+	AST.Init()
+
+	x := AST.MakerMeta("X", 1, AST.TIndividual())
+	y := AST.MakerMeta("Y", 2, AST.TIndividual())
+
+	metas := Core.GetMetaFromSubst(mixed([2]any{y, fn("s", fn("s", x))}))
+	if !metas.Contains(x) {
+		t.Fatal("X, nested in s(s(X)), is missing from the substitution's metavariables")
+	}
+	if !metas.Contains(y) {
+		t.Fatal("the key Y is missing from the substitution's metavariables")
+	}
+}

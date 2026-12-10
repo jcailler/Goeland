@@ -42,18 +42,6 @@ import (
 	"github.com/GoelandProver/Goeland/Lib"
 )
 
-func GetMetasOfList(tl Lib.List[Term]) Lib.Set[Meta] {
-	res := Lib.EmptySet[Meta]()
-
-	for _, term := range tl.GetSlice() {
-		if typed, ok := term.(Meta); ok {
-			res = res.Add(typed)
-		}
-	}
-
-	return res
-}
-
 /*
 Replace the first occurence of a term by another in the list
 */

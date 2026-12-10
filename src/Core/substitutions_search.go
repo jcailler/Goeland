@@ -53,14 +53,8 @@ func GetMetaFromSubst(subs Lib.List[Unif.MixedSubstitution]) Lib.Set[AST.Meta] {
 		switch s := singleSubs.Substitution().(type) {
 		case Lib.Some[Unif.Substitution]:
 			meta, term := s.Val.Get()
-			res = res.Add(meta)
-
-			switch typedTerm := term.(type) {
-			case AST.Meta:
-				res = res.Add(typedTerm)
-			case AST.Fun:
-				res = res.Union(AST.GetMetasOfList(typedTerm.GetArgs()))
-			}
+			// All the metavariables of the value, at any depth: X in s(s(X)) too.
+			res = res.Add(meta).Union(term.GetMetas())
 		}
 	}
 
