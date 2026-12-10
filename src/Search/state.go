@@ -58,9 +58,9 @@ type State struct {
 	n                                     int
 	lf, atomic, alpha, beta, delta, gamma Core.FormAndTermsList
 	meta_generator                        []Core.MetaGen
-	mm, mc                                Lib.List[AST.Term] // The metas inherited and created here, as they now read; each keeps itself as origin
-	received_metas                        Lib.Set[AST.Meta]  // Metas of the substitutions the father sent: forwarded up, never Skolem arguments
-	applied_subst                         Core.SubstAndForm
+	mm, mc                                Lib.List[AST.Term]  // The metas inherited and created here, as they now read; each keeps itself as origin
+	received_metas                        Lib.Set[AST.Meta]   // Metas of the substitutions the father sent: forwarded up, never Skolem arguments
+	applied_subst                         Core.SubstAndForm   // For non destructive case only
 	last_applied_subst                    Core.SubstAndForm   // For non destructive case only
 	substs_found                          []Core.SubstAndForm // Subst found with mm in d, subst for "bactrack" in nd
 	tree_pos, tree_neg                    Unif.DataStructure
@@ -440,13 +440,7 @@ func (st State) Copy() State {
 		new_state.eqStruct = eqStruct.NewEqStruct()
 	}
 
-	if Glob.IsDestructive() {
-		// Don't need to copy because launched with the subst applied - no need to tell father I found something
-		new_state.SetAppliedSubst(Core.MakeEmptySubstAndForm())
-	} else {
-		new_state.SetAppliedSubst(st.GetAppliedSubst())
-	}
-
+	new_state.SetAppliedSubst(st.GetAppliedSubst())         // ND only, destructive dosen't care
 	new_state.SetLastAppliedSubst(st.GetLastAppliedSubst()) // ND only, destructive dosen't care
 
 	if Glob.IsDestructive() {
@@ -524,15 +518,8 @@ func (st *State) DispatchForm(f Core.FormAndTerms) {
 /** Apply a sbstitution on a state
 * TODO : remove old MM/MC
 **/
-func ApplySubstitution(st *State, saf Core.SubstAndForm) error {
+func ApplySubstitution(st *State, saf Core.SubstAndForm) {
 	s := saf.GetSubst()
-	err, ms := Core.MergeSubstAndForm(st.GetAppliedSubst(), saf.Copy())
-	if err != nil {
-		return err
-	}
-
-	st.SetAppliedSubst(ms)
-	st.SetLastAppliedSubst(saf)
 	st.mm = Core.ApplySubstitutionsOnTermList(s, st.mm)
 	st.mc = Core.ApplySubstitutionsOnTermList(s, st.mc)
 	st.SetLF(Core.ApplySubstitutionsOnFormAndTermsList(s, st.GetLF()))
@@ -545,8 +532,6 @@ func ApplySubstitution(st *State, saf Core.SubstAndForm) error {
 
 	st.SetTreePos(st.GetTreePos().MakeDataStruct(st.GetAtomic().ExtractForms(), true))
 	st.SetTreeNeg(st.GetTreeNeg().MakeDataStruct(st.GetAtomic().ExtractForms(), false))
-
-	return nil
 }
 
 /* TODO : remove and change - for write proof */

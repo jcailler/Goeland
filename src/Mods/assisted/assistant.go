@@ -187,7 +187,6 @@ func printFormListFromState(st *Search.State, id int) {
 	fmt.Printf("\nState nº%d:\n", id)
 
 	// FIXME: why is this all fmt.Printf?
-	fmt.Printf("Applied subs: %s", Lib.ListToString(st.GetAppliedSubst().GetSubst(), ", ", "(empty subst)"))
 	printSubList("X - Atomic", st.GetAtomic())
 	printSubList("A - Alpha", st.GetAlpha())
 	printSubList("B - Beta", st.GetBeta())
