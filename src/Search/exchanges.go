@@ -115,9 +115,6 @@ func makeJsonExchanges(
 
 	// Subt
 	sr := ""
-	if !st.GetAppliedSubst().GetSubst().Empty() {
-		sr += Lib.ListToString(st.GetAppliedSubst().GetSubst(), ", ", "(empty subst)")
-	}
 	if !subst_received.Empty() {
 		sr += Lib.ListToString(subst_received, ", ", "(empty subst)")
 	}

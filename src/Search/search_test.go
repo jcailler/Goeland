@@ -440,6 +440,29 @@ func TestTheLastSubstitutionFreeOfAncestorsIsChosen(t *testing.T) {
 	}
 }
 
+// A child reports what it found without the substitution its father imposed, which the father adds back.
+func TestChildReportGetsTheCurrentSubstitution(t *testing.T) {
+	AST.Init()
+	Core.InitDebugger()
+	Unif.InitDebugger()
+	i := AST.TIndividual()
+	x, y := AST.MakerMeta("X", -1, i), AST.MakerMeta("Y", -1, i)
+	a := AST.MakerConst(AST.MakerId("a"))
+	current := closing(x, a)
+
+	closed := withCurrentSubst([]Core.SubstAndForm{}, current)
+	if len(closed) != 1 || !closed[0].Equals(current) {
+		t.Fatalf("a child closed without substitution gives %s, want the current one", Core.SubstAndFormListToString(closed))
+	}
+	found := withCurrentSubst([]Core.SubstAndForm{closing(y, a)}, current)
+	if len(found) != 1 || !Core.GetMetaFromSubst(found[0].GetSubst()).Contains(x) || !Core.GetMetaFromSubst(found[0].GetSubst()).Contains(y) {
+		t.Fatalf("a child's closing Y |-> a gives %s, want it with X |-> a", Core.SubstAndFormListToString(found))
+	}
+	if res := withCurrentSubst([]Core.SubstAndForm{}, Core.MakeEmptySubstAndForm()); len(res) != 0 {
+		t.Fatalf("a child closed without any substitution gives %s, want nothing", Core.SubstAndFormListToString(res))
+	}
+}
+
 // X |-> a and Y |-> a on the branch give the Skolem symbol two arguments a, which read X and Y as built.
 func skolemizeAfterSubstitution(t *testing.T, sko Sko.Skolemization, mkDelta func(x, y AST.Meta) AST.Form) AST.Form {
 	AST.Init()
@@ -458,9 +481,7 @@ func skolemizeAfterSubstitution(t *testing.T, sko Sko.Skolemization, mkDelta fun
 
 	st := MakeState(1, Unif.NewNode(), Unif.NewNode(), delta)
 	st.AddMC(Lib.EmptySet[AST.Meta]().Add(x).Add(y))
-	if err := ApplySubstitution(&st, Core.MakeSubstAndForm(subst, Lib.NewList[AST.Form]())); err != nil {
-		t.Fatal(err)
-	}
+	ApplySubstitution(&st, Core.MakeSubstAndForm(subst, Lib.NewList[AST.Form]()))
 	current := Core.ApplySubstitutionsOnFormula(subst, delta)
 	res := ApplyDeltaRules(Core.MakeFormAndTerm(current, Lib.NewList[AST.Term]()), &st)
 	return res[0].GetForm()

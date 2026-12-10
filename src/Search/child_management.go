@@ -94,13 +94,12 @@ func (args wcdArgs) printDebugMessages() {
 	debug(
 		Lib.MkLazy(func() string {
 			return fmt.Sprintf(
-				"Children : %v, BT_subst : %v, BT_formulas : %v, bt_bool : %v, Given_subst : %v, applied subst : %v, subst_found : %v",
+				"Children : %v, BT_subst : %v, BT_formulas : %v, bt_bool : %v, Given_subst : %v, subst_found : %v",
 				len(args.children),
 				len(args.substsBT),
 				len(args.formsBT),
 				args.st.GetBTOnFormulas(),
 				Core.SubstAndFormListToString(args.givenSubsts),
-				args.st.GetAppliedSubst().ToString(),
 				Core.SubstAndFormListToString(args.st.GetSubstsFound()))
 		}),
 	)
@@ -126,18 +125,9 @@ func (ds *destructiveSearch) childrenClosedByThemselves(args wcdArgs, proofChild
 	// All children are closed & did not send any subst, i.e., they can be closed.
 	closeChildren(&args.children, true)
 
-	// Remove all the metavariables that have been introduced in this node: the parent do not know them.
-	substForFather := Core.RemoveElementWithoutMM(args.st.GetAppliedSubst().GetSubst(), args.st.GetMM())
-	if !substForFather.Empty() {
-		args.st.SetSubstsFound(
-			[]Core.SubstAndForm{Core.MakeSubstAndForm(substForFather, args.st.GetAppliedSubst().GetForm())},
-		)
-	} else {
-		args.st.SetSubstsFound([]Core.SubstAndForm{})
-	}
+	args.st.SetSubstsFound([]Core.SubstAndForm{})
 
-	// No need to append the current substitution, because the children returns it anyway (if it exists)
-	// So here, the current substitution should be empty. Otherwise, there's a big bug somewhere else.
+	// A child closed under a non-empty current substitution returns it, so the current substitution is empty here.
 	if !args.currentSubst.IsEmpty() {
 		return errors.New("current substitution is not empty but children close by themselves which shouldn't happen")
 	}
@@ -145,19 +135,13 @@ func (ds *destructiveSearch) childrenClosedByThemselves(args wcdArgs, proofChild
 	// Updates the proof using the proofs of the children of the node.
 	args.st = updateProof(args, proofChildren)
 
-	toMerge := Core.MakeUnifier()
-	toMerge.AddSubstitutions(args.st.GetAppliedSubst().GetSubst(), args.st.GetAppliedSubst().GetSubst())
-	unifier := args.st.GetGlobUnifier()
-	unifier.Merge(toMerge)
-	args.st.SetGlobUnifier(unifier)
-
 	WriteExchanges(args.fatherId, args.st, nil, Core.MakeEmptySubstAndForm(), "WaitChildren - To father - all closed")
 
 	ds.sendSubToFather(args.c, true, false, args.fatherId, args.st, args.givenSubsts, args.nodeId, args.originalNodeId, args.toReintroduce)
 	return nil
 }
 
-func (ds *destructiveSearch) passSubstToParent(args wcdArgs, proofChildren []TableauxProof, substs []Core.SubstAndForm) error {
+func (ds *destructiveSearch) passSubstToParent(args wcdArgs, proofChildren []TableauxProof, substs []Core.SubstAndForm) {
 	debug(
 		Lib.MkLazy(func() string {
 			return fmt.Sprintf(
@@ -186,19 +170,12 @@ func (ds *destructiveSearch) passSubstToParent(args wcdArgs, proofChildren []Tab
 		debug(
 			Lib.MkLazy(func() string {
 				return fmt.Sprintf(
-					"Check the susbt, remove useless element and merge with applied subst :%v",
+					"Check the susbt and remove useless element :%v",
 					Lib.ListToString(subst.GetSubst(), ", ", ""),
 				)
 			}),
 		)
-		err, merged := Core.MergeSubstAndForm(subst, args.st.GetAppliedSubst())
-
-		if err != nil {
-			Glob.PrintError("WC", "Error when merging the children substitution's with the applied one.")
-			return err
-		}
-
-		cleaned := Core.RemoveElementWithoutMM(merged.GetSubst(), args.st.GetMM())
+		cleaned := Core.RemoveElementWithoutMM(subst.GetSubst(), args.st.GetMM())
 		substAndFormCleaned := Core.MakeSubstAndForm(cleaned, subst.GetForm())
 
 		// If the cleaned subst is empty, we don't need to do anything.
@@ -234,19 +211,12 @@ func (ds *destructiveSearch) passSubstToParent(args wcdArgs, proofChildren []Tab
 		}
 	}
 
-	toMerge := Core.MakeUnifier()
-	toMerge.AddSubstitutions(args.st.GetAppliedSubst().GetSubst(), args.st.GetAppliedSubst().GetSubst())
-	unifier := args.st.GetGlobUnifier()
-	unifier.Merge(toMerge)
-	args.st.SetGlobUnifier(unifier)
-
 	resultingSubstsAndForms = Core.RemoveEmptySubstFromSubstAndFormList(resultingSubstsAndForms)
 	args.st.SetSubstsFound(resultingSubstsAndForms)
 	WriteExchanges(args.fatherId, args.st, resultingSubstsAndForms, Core.MakeEmptySubstAndForm(), "WaitChildren - To father - all agree")
 
 	closeChildren(&args.children, true)
 	ds.sendSubToFather(args.c, true, len(args.st.GetSubstsFound()) != 0, args.fatherId, args.st, args.givenSubsts, args.nodeId, args.originalNodeId, newMetas)
-	return nil
 }
 
 // If there is a problem of a child always checking the same substitution, it can be avoided here.
@@ -292,6 +262,7 @@ func (ds *destructiveSearch) manageOpenedChild(args wcdArgs) {
 	} else if len(args.substsBT) > 0 {
 		debug(Lib.MkLazy(func() string { return "Backtrack on substitutions." }))
 		newSubst := ds.tryBTSubstitution(&args.substsBT, args.st.GetMM(), args.children)
+		args.currentSubst = newSubst
 		WriteExchanges(args.fatherId, args.st, []Core.SubstAndForm{newSubst}, Core.MakeEmptySubstAndForm(), "WaitChildren - Backtrack on substitutions.")
 		// Mutually exclusive cases: when a backtrack is done on substitutions, this backtrack is prioritised from now on.
 		args.st.SetBTOnFormulas(false)

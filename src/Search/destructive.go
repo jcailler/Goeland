@@ -484,12 +484,16 @@ func (ds *destructiveSearch) waitChildren(args wcdArgs) {
 			}),
 		)
 		if status == CLOSE_BY_ITSELF || status == SUBST_FOR_PARENT {
-			// Updates the Glob unifier using the children's. Every substitution is compatible.
-			known := args.st.GetMM().Union(args.st.GetMC()).Union(Core.GetMetaFromSubst(args.st.GetAppliedSubst().GetSubst()))
+			// Updates the Glob unifier using the children's, which closed under the current substitution. Every substitution is compatible.
+			known := args.st.GetMM().Union(args.st.GetMC()).Union(Core.GetMetaFromSubst(args.currentSubst.GetSubst()))
 			for _, subst := range substs {
 				known = known.Union(Core.GetMetaFromSubst(subst.GetSubst()))
 			}
-			args.st.SetGlobUnifier(Core.MergeUnifierList(unifiers, known))
+			unifier := Core.MergeUnifierList(unifiers, known)
+			current := Core.MakeUnifier()
+			current.AddSubstitutions(args.currentSubst.GetSubst(), args.currentSubst.GetSubst())
+			unifier.Merge(current)
+			args.st.SetGlobUnifier(unifier)
 		}
 		var err error
 
@@ -497,7 +501,7 @@ func (ds *destructiveSearch) waitChildren(args wcdArgs) {
 		case CLOSE_BY_ITSELF:
 			err = ds.childrenClosedByThemselves(args, proofs)
 		case SUBST_FOR_PARENT:
-			err = ds.passSubstToParent(args, proofs, substs)
+			ds.passSubstToParent(args, proofs, substs)
 		case SUBST_FOR_CHILDREN:
 			ds.passSubstToChildren(args, substs)
 		case QUIT:
@@ -563,7 +567,7 @@ func (ds *destructiveSearch) waitFather(father_id uint64, st State, c Communicat
 			unifier := st.GetGlobUnifier()
 			unifier.PruneUncompatibleSubstitutions(subst.GetSubst())
 			if unifier.IsEmpty() {
-				unifier.AddSubstitutions(st.GetAppliedSubst().GetSubst(), st.GetAppliedSubst().GetSubst())
+				unifier.AddSubstitutions(Lib.NewList[Unif.MixedSubstitution](), Lib.NewList[Unif.MixedSubstitution]())
 			}
 			st.SetGlobUnifier(unifier)
 			st.SetSubstsFound([]Core.SubstAndForm{subst})
@@ -764,6 +768,7 @@ func (ds *destructiveSearch) selectChildren(father Communication, children *[]Co
 
 			// Manage the substitution sent by this child
 			if res.closed {
+				res.subst_list_for_father = withCurrentSubst(res.subst_list_for_father, current_subst)
 				unif := res.getUnifier()
 				unifiers = append(unifiers, unif)
 
@@ -958,6 +963,15 @@ func (ds *destructiveSearch) selectChildren(father Communication, children *[]Co
 	return result_int, result_subst, proof_tab, unifiers
 }
 
+/* withCurrentSubst adds to a child's report the current substitution, which the child applied and closed under without reporting it. */
+func withCurrentSubst(reported []Core.SubstAndForm, current Core.SubstAndForm) []Core.SubstAndForm {
+	if len(reported) == 0 && !current.IsEmpty() {
+		return []Core.SubstAndForm{current}
+	}
+	_, merged := Core.MergeSubstListWithSubst(reported, current)
+	return merged
+}
+
 func (ds *destructiveSearch) DoEndManageBeta(fatherId uint64, state State, c Communication, channels []Communication, currentNodeId int, originalNodeId int, childIds []int, metaToReintroduce []int) {
 	ds.waitChildren(MakeWcdArgs(fatherId, state, c, channels, []Core.SubstAndForm{}, Core.MakeEmptySubstAndForm(), []Core.SubstAndForm{}, []Core.IntSubstAndFormAndTerms{}, currentNodeId, originalNodeId, false, childIds, metaToReintroduce))
 }
@@ -1084,14 +1098,10 @@ func (ds *destructiveSearch) ManageClosureRule(
 	original_node_id int,
 ) (bool, []Core.SubstAndForm) {
 
-	mm := st.GetMM().Copy()
-	subst := st.GetAppliedSubst().GetSubst()
-	mm = mm.Union(Core.GetMetaFromSubst(subst))
 	substs_with_mm, substs_with_mm_uncleared, substs_without_mm :=
-		Core.DispatchSubst(substs.Copy(Lib.ListCpy[Unif.MixedSubstitution]), mm)
+		Core.DispatchSubst(substs.Copy(Lib.ListCpy[Unif.MixedSubstitution]), st.GetMM())
 
 	unifier := st.GetGlobUnifier()
-	appliedSubst := st.GetAppliedSubst().GetSubst()
 
 	switch {
 	case substs.Empty():
@@ -1103,7 +1113,7 @@ func (ds *destructiveSearch) ManageClosureRule(
 			fmt.Printf("Branch can be closed by ¬⊤, ⊥ or a litteral and its opposite!\nApplying it automatically...\n")
 		}
 
-		st.SetSubstsFound([]Core.SubstAndForm{st.GetAppliedSubst()})
+		st.SetSubstsFound([]Core.SubstAndForm{})
 
 		// Proof
 		st.SetCurrentProofRule("⊙")
@@ -1113,7 +1123,7 @@ func (ds *destructiveSearch) ManageClosureRule(
 		st.SetCurrentProofResultFormulas([]IntFormAndTermsList{})
 		st.SetProof(append(st.GetProof(), st.GetCurrentProof()))
 
-		unifier.AddSubstitutions(appliedSubst, appliedSubst)
+		unifier.AddSubstitutions(Lib.NewList[Unif.MixedSubstitution](), Lib.NewList[Unif.MixedSubstitution]())
 		st.SetGlobUnifier(unifier)
 
 		// No new subst needed in the Glob unifier
@@ -1135,7 +1145,7 @@ func (ds *destructiveSearch) ManageClosureRule(
 			fmt.Printf("%v !\n", Unif.SubstsToString(substs_without_mm))
 		}
 
-		st.SetSubstsFound([]Core.SubstAndForm{st.GetAppliedSubst()})
+		st.SetSubstsFound([]Core.SubstAndForm{})
 
 		// Proof
 		st.SetCurrentProofRule(fmt.Sprintf(
@@ -1149,8 +1159,7 @@ func (ds *destructiveSearch) ManageClosureRule(
 		st.SetProof(append(st.GetProof(), st.GetCurrentProof()))
 
 		// These closings bind only this branch's metas, so the first, the one the proof prints, is enough.
-		merge, _ := Unif.MergeMixedSubstitutions(appliedSubst, substs_without_mm.At(0))
-		unifier.AddSubstitutions(appliedSubst, merge)
+		unifier.AddSubstitutions(Lib.NewList[Unif.MixedSubstitution](), substs_without_mm.At(0))
 		st.SetGlobUnifier(unifier)
 		if !Glob.GetAssisted() {
 			ds.sendSubToFather(c, true, false, Glob.GetGID(), *st, []Core.SubstAndForm{}, node_id, original_node_id, []int{})
@@ -1173,9 +1182,8 @@ func (ds *destructiveSearch) ManageClosureRule(
 		for _, subst_for_father := range substs_with_mm.GetSlice() {
 			if !Unif.UnifSucceeded(subst_for_father) {
 				Glob.PrintError("MCR", fmt.Sprintf(
-					"Error : SubstForFather is failure between : %s and %s \n",
-					Lib.ListToString(subst_for_father, ", ", "(empty substs)"),
-					st.GetAppliedSubst().ToString()),
+					"Error : SubstForFather is a failure : %s \n",
+					Lib.ListToString(subst_for_father, ", ", "(empty substs)")),
 				)
 			}
 			debug(
@@ -1193,15 +1201,7 @@ func (ds *destructiveSearch) ManageClosureRule(
 				}),
 			)
 
-			// Merge with applied subst (if any)
-			err, subst_and_form_for_father := Core.MergeSubstAndForm(subst_and_form_for_father.Copy(), st.GetAppliedSubst())
-
-			if err != nil {
-				Glob.PrintError("MCR", "Contradiction found between applied subst and child subst. What to do?")
-			} else {
-
-				st.SetSubstsFound(Core.AppendIfNotContainsSubstAndForm(st.GetSubstsFound(), subst_and_form_for_father))
-			}
+			st.SetSubstsFound(Core.AppendIfNotContainsSubstAndForm(st.GetSubstsFound(), subst_and_form_for_father))
 
 			meta_to_reintroduce = Glob.UnionIntList(meta_to_reintroduce, retrieveMetaFromSubst(subst_for_father))
 		}
@@ -1230,9 +1230,7 @@ func (ds *destructiveSearch) ManageClosureRule(
 
 			// Add substs_with_mm found with the corresponding subst
 			for i, subst := range substs_with_mm.GetSlice() {
-				mergeUncleared, _ := Unif.MergeMixedSubstitutions(appliedSubst, substs_with_mm_uncleared.At(i))
-				mergeCleared, _ := Unif.MergeMixedSubstitutions(appliedSubst, subst)
-				unifier.AddSubstitutions(mergeCleared, mergeUncleared)
+				unifier.AddSubstitutions(subst, substs_with_mm_uncleared.At(i))
 			}
 			st.SetGlobUnifier(unifier)
 			ds.sendSubToFather(c, true, true, Glob.GetGID(), *st, []Core.SubstAndForm{}, node_id, original_node_id, meta_to_reintroduce)
