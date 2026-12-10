@@ -46,13 +46,14 @@ import (
 **/
 
 type InnerSkolemization struct {
-	existingSymbols Lib.Set[AST.Id]
+	existingSymbols *Lib.Set[AST.Id]
 	mu              *sync.Mutex
 }
 
 func MkInnerSkolemization() InnerSkolemization {
+	symbols := Lib.EmptySet[AST.Id]()
 	return InnerSkolemization{
-		existingSymbols: Lib.EmptySet[AST.Id](),
+		existingSymbols: &symbols,
 		mu:              &sync.Mutex{},
 	}
 }
@@ -63,7 +64,7 @@ func (sko InnerSkolemization) Skolemize(
 	_ Lib.Set[AST.Meta],
 ) (Skolemization, AST.Form) {
 	sko.mu.Lock()
-	symbol := genFreshSymbol(&sko.existingSymbols, x)
+	symbol := genFreshSymbol(sko.existingSymbols, x)
 	sko.mu.Unlock()
 
 	// The metavariables free when the formula was built, including those a substitution replaced since.
@@ -84,5 +85,7 @@ func (sko InnerSkolemization) Skolemize(
 }
 
 func (sko InnerSkolemization) GetGeneratedSymbol() Lib.Set[AST.Id] {
-	return sko.existingSymbols
+	sko.mu.Lock()
+	defer sko.mu.Unlock()
+	return *sko.existingSymbols
 }
