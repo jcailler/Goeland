@@ -61,19 +61,19 @@ func MkInnerSkolemization() InnerSkolemization {
 func (sko InnerSkolemization) Skolemize(
 	_, form AST.Form,
 	x AST.TypedVar,
-	_ Lib.Set[AST.Meta],
+	branch Lib.List[AST.Term],
 ) (Skolemization, AST.Form) {
 	sko.mu.Lock()
 	symbol := genFreshSymbol(sko.existingSymbols, x)
 	sko.mu.Unlock()
 
-	// The metavariables free when the formula was built, including those a substitution replaced since.
+	// The current values of the metavariables the formula was built with.
 	internalMetas := AST.DeepOriginForm(form).GetMetas().Elements()
 
 	skolemFunc := AST.MakerFun(
 		symbol,
 		Lib.NewList[AST.Ty](),
-		Lib.ListMap(internalMetas, Glob.To[AST.Term]),
+		valuesOf(internalMetas, branch),
 	)
 
 	skolemizedForm, _ := form.ReplaceTermByTerm(

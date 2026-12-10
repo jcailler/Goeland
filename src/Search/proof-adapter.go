@@ -167,8 +167,8 @@ func (proof TableauxProof) TermGenerated() Lib.Option[Lib.Either[AST.Ty, AST.Ter
 		return Lib.MkNone[Lib.Either[AST.Ty, AST.Term]]()
 	}
 
-	source_form := proof[0].Formula.GetForm()
-	target_form := proof[0].Result_formulas[0].GetForms().At(0)
+	source_form := wordedForOutput(proof[0].Formula.GetForm())
+	target_form := wordedForOutput(proof[0].Result_formulas[0].GetForms().At(0))
 
 	replaced_variable, is_quantified := getReplacedVariable(source_form)
 

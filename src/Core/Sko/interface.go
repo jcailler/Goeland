@@ -53,7 +53,7 @@ type Skolemization interface {
 		AST.Form,
 		AST.Form,
 		AST.TypedVar,
-		Lib.Set[AST.Meta],
+		Lib.List[AST.Term],
 	) (Skolemization, AST.Form)
 
 	GetGeneratedSymbol() Lib.Set[AST.Id]
@@ -69,4 +69,16 @@ func genFreshSymbol(existingSymbols *Lib.Set[AST.Id], x AST.TypedVar) AST.Id {
 	*existingSymbols = existingSymbols.Add(symbol)
 
 	return symbol
+}
+
+/* valuesOf gives, for each meta, the term of branch it now reads as, so two metas with one value give two arguments. */
+func valuesOf(metas Lib.List[AST.Meta], branch Lib.List[AST.Term]) Lib.List[AST.Term] {
+	return Lib.ListMap(metas, func(m AST.Meta) AST.Term {
+		for _, t := range branch.GetSlice() {
+			if AST.Origin(t).Equals(m) {
+				return t
+			}
+		}
+		return m
+	})
 }

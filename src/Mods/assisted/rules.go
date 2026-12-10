@@ -221,9 +221,7 @@ func applyGammaRule(state Search.State, indiceForm int, fatherId uint64, c Searc
 	new_lf, new_metas := Search.ApplyGammaRules(hdf, index, &state)
 	state.SetLF(new_lf)
 
-	newMC := state.GetMC().Copy()
-	newMC = newMC.Union(new_metas)
-	state.SetMC(newMC)
+	state.AddMC(new_metas)
 
 	if Glob.IsDestructive() {
 		state.SetN(state.GetN() - 1)

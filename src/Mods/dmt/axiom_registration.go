@@ -91,7 +91,7 @@ func addNegRewriteRule(axiom AST.Form, cons AST.Form) {
 
 func addRewriteRule(axiom AST.Form, cons AST.Form, polarity bool) {
 	for canSkolemize(cons) {
-		cons = Core.Skolemize(cons, cons.GetMetas())
+		cons = Core.Skolemize(cons, Lib.ListMap(cons.GetMetas().Elements(), Glob.To[AST.Term]))
 	}
 	printDebugRewriteRule(polarity, axiom, cons)
 	rewriteMapInsertion(polarity, axiom.ToString(), cons)
