@@ -66,7 +66,8 @@ func (sko InnerSkolemization) Skolemize(
 	symbol := genFreshSymbol(&sko.existingSymbols, x)
 	sko.mu.Unlock()
 
-	internalMetas := form.GetMetas().Elements()
+	// The metavariables free when the formula was built, including those a substitution replaced since.
+	internalMetas := AST.DeepOriginForm(form).GetMetas().Elements()
 
 	skolemFunc := AST.MakerFun(
 		symbol,
