@@ -139,3 +139,12 @@ func WithOrigin(t Term, original Term) Term {
 	}
 	return t
 }
+
+// DeepOrigin rewrites [t] and its arguments the way they read before any substitution.
+func DeepOrigin(t Term) Term {
+	t = Origin(t)
+	if fun, ok := t.(Fun); ok {
+		return MakerFun(fun.GetID(), fun.GetTyArgs(), Lib.ListMap(fun.GetArgs(), DeepOrigin))
+	}
+	return t
+}

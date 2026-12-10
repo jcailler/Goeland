@@ -110,3 +110,18 @@ func TestOriginThroughFormulaSubstitution(t *testing.T) {
 		t.Fatalf("Origin of the argument should be X, got %v", AST.Origin(arg).ToString())
 	}
 }
+
+// DeepOrigin also rewrites the arguments: f(a, b), built from f(X, Y), gives f(X, Y) back.
+func TestDeepOriginRewritesTheArguments(t *testing.T) {
+	AST.Init()
+	x := AST.MakerMeta("X", 1, AST.TIndividual())
+	y := AST.MakerMeta("Y", 2, AST.TIndividual())
+
+	got := fn("f", x, y).ReplaceAllSubTerm(x, fn("a")).ReplaceAllSubTerm(y, fn("b"))
+	if !got.Equals(fn("f", fn("a"), fn("b"))) {
+		t.Fatalf("the term must read f(a, b), got %v", got.ToString())
+	}
+	if !AST.DeepOrigin(got).Equals(fn("f", x, y)) {
+		t.Fatalf("DeepOrigin should give f(X, Y) back, got %v", AST.DeepOrigin(got).ToString())
+	}
+}

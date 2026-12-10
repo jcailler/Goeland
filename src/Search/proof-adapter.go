@@ -66,7 +66,15 @@ func (proof TableauxProof) Empty() bool {
 func (proof TableauxProof) AppliedOn() AST.Form {
 	proof.makeSanityCheck()
 
-	return proof[0].Formula.GetForm()
+	return wordedForOutput(proof[0].Formula.GetForm())
+}
+
+// wordedForOutput gives TableauxRocq, which applies the substitution itself, the formula as its branch was built.
+func wordedForOutput(form AST.Form) AST.Form {
+	if Glob.IsTableauxRocqOutput() {
+		return AST.DeepOriginForm(form)
+	}
+	return form
 }
 
 func (proof TableauxProof) RuleApplied() TableauxRule {
@@ -104,7 +112,7 @@ func (proof TableauxProof) ResultFormulas() Lib.List[Lib.List[AST.Form]] {
 
 	result_forms := Lib.MkList[Lib.List[AST.Form]](len(proof[0].Result_formulas))
 	for i, forms := range proof[0].Result_formulas {
-		result_forms.Upd(i, forms.GetForms())
+		result_forms.Upd(i, Lib.ListMap(forms.GetForms(), wordedForOutput))
 	}
 	return result_forms
 }
