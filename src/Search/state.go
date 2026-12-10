@@ -37,7 +37,9 @@
 package Search
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 
 	"github.com/GoelandProver/Goeland/AST"
 	"github.com/GoelandProver/Goeland/Core"
@@ -56,7 +58,8 @@ type State struct {
 	n                                     int
 	lf, atomic, alpha, beta, delta, gamma Core.FormAndTermsList
 	meta_generator                        []Core.MetaGen
-	mm, mc                                Lib.Set[AST.Meta]
+	mm, mc                                Lib.List[AST.Term] // The metas inherited and created here, as they now read; each keeps itself as origin
+	received_metas                        Lib.Set[AST.Meta]  // Metas of the substitutions the father sent: forwarded up, never Skolem arguments
 	applied_subst                         Core.SubstAndForm
 	last_applied_subst                    Core.SubstAndForm   // For non destructive case only
 	substs_found                          []Core.SubstAndForm // Subst found with mm in d, subst for "bactrack" in nd
@@ -99,10 +102,29 @@ func (s State) GetMetaGen() []Core.MetaGen {
 	return Core.CopyMetaGenList(s.meta_generator)
 }
 func (s State) GetMM() Lib.Set[AST.Meta] {
-	return s.mm.Copy()
+	return originalMetas(s.mm).Union(s.received_metas)
 }
 func (s State) GetMC() Lib.Set[AST.Meta] {
-	return s.mc.Copy()
+	return originalMetas(s.mc)
+}
+
+/* originalMetas gives the metas the terms stand for, whatever a substitution made of them. */
+func originalMetas(terms Lib.List[AST.Term]) Lib.Set[AST.Meta] {
+	res := Lib.EmptySet[AST.Meta]()
+	for _, t := range terms.GetSlice() {
+		res = res.Add(AST.Origin(t).(AST.Meta))
+	}
+	return res
+}
+
+/* branchTerms gives the branch's metas as they now read, one per original meta, sorted by original meta. */
+func (s State) branchTerms() Lib.List[AST.Term] {
+	res := Lib.ListCpy(s.mm)
+	res.Append(s.mc.GetSlice()...)
+	slices.SortFunc(res.GetSlice(), func(t, u AST.Term) int {
+		return cmp.Compare(AST.Origin(t).(AST.Meta).GetIndex(), AST.Origin(u).(AST.Meta).GetIndex())
+	})
+	return res
 }
 func (s State) GetAppliedSubst() Core.SubstAndForm {
 	return s.applied_subst.Copy()
@@ -171,11 +193,22 @@ func (st *State) SetGamma(fl Core.FormAndTermsList) {
 func (st *State) SetMetaGen(fl []Core.MetaGen) {
 	st.meta_generator = Core.CopyMetaGenList(fl)
 }
-func (st *State) SetMM(mm Lib.Set[AST.Meta]) {
-	st.mm = mm.Copy()
+
+/* AddMC records the metas a gamma rule created on this branch. */
+func (st *State) AddMC(metas Lib.Set[AST.Meta]) {
+	mc := Lib.ListCpy(st.mc)
+	mc.Append(Lib.ListMap(metas.Elements(), Glob.To[AST.Term]).GetSlice()...)
+	st.mc = mc
 }
-func (st *State) SetMC(mc Lib.Set[AST.Meta]) {
-	st.mc = mc.Copy()
+
+/* AddReceivedMetas records the metas of a substitution the father sent that the node did not create. */
+func (st *State) AddReceivedMetas(subst Lib.List[Unif.MixedSubstitution]) {
+	own := st.GetMC()
+	for _, m := range Core.GetMetaFromSubst(subst).Elements().GetSlice() {
+		if !own.Contains(m) {
+			st.received_metas = st.received_metas.Add(m)
+		}
+	}
 }
 func (st *State) SetAppliedSubst(s Core.SubstAndForm) {
 	st.applied_subst = s.Copy()
@@ -275,7 +308,8 @@ func MakeState(limit int, tp, tn Unif.DataStructure, f AST.Form) State {
 		Core.MakeEmptyFormAndTermsList(),
 		Core.MakeEmptyFormAndTermsList(),
 		[]Core.MetaGen{},
-		Lib.EmptySet[AST.Meta](),
+		Lib.NewList[AST.Term](),
+		Lib.NewList[AST.Term](),
 		Lib.EmptySet[AST.Meta](),
 		Core.MakeEmptySubstAndForm(),
 		Core.MakeEmptySubstAndForm(),
@@ -395,11 +429,10 @@ func (st State) Copy() State {
 
 	new_state.SetMetaGen(st.GetMetaGen())
 
-	newMetaMM := st.GetMM()
-	newMetaMM = newMetaMM.Union(st.GetMC())
-	new_state.SetMM(newMetaMM)
-
-	new_state.SetMC(Lib.EmptySet[AST.Meta]())
+	new_state.mm = Lib.ListCpy(st.mm)
+	new_state.mm.Append(st.mc.GetSlice()...)
+	new_state.mc = Lib.NewList[AST.Term]()
+	new_state.received_metas = st.received_metas.Copy()
 
 	if Glob.IncrEq {
 		new_state.eqStruct = st.GetEqStruct()
@@ -500,6 +533,8 @@ func ApplySubstitution(st *State, saf Core.SubstAndForm) error {
 
 	st.SetAppliedSubst(ms)
 	st.SetLastAppliedSubst(saf)
+	st.mm = Core.ApplySubstitutionsOnTermList(s, st.mm)
+	st.mc = Core.ApplySubstitutionsOnTermList(s, st.mc)
 	st.SetLF(Core.ApplySubstitutionsOnFormAndTermsList(s, st.GetLF()))
 	st.SetAtomic(Core.ApplySubstitutionsOnFormAndTermsList(s, st.GetAtomic()))
 	st.SetAlpha(Core.ApplySubstitutionsOnFormAndTermsList(s, st.GetAlpha()))

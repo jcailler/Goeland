@@ -599,23 +599,7 @@ func (ds *destructiveSearch) waitFather(father_id uint64, st State, c Communicat
 					}),
 				)
 			} else {
-				// Retrieve meta from the subst sent by my father
-				meta_sisters := st.GetMM()
-				subst := answer_father.subst_for_children.GetSubst()
-				for _, m := range Core.GetMetaFromSubst(subst).Elements().GetSlice() {
-					// If the meta is not a meta current for the process
-					if !st.GetMC().Contains(m) {
-						meta_sisters = meta_sisters.Add(m)
-					}
-				}
-				// Set to MM
-				st.SetMM(meta_sisters)
-				debug(Lib.MkLazy(func() string {
-					return fmt.Sprintf(
-						"MC after sisters : %v",
-						Lib.ListToString(meta_sisters.Elements(), ",", "[]"),
-					)
-				}))
+				st.AddReceivedMetas(answer_father.subst_for_children.GetSubst())
 			}
 
 			father_subst := answer_father.subst_for_children.GetSubst()
@@ -1400,10 +1384,7 @@ func (ds *destructiveSearch) manageGammaRules(fatherId uint64, state State, c Co
 	newFnts, newMetas := ApplyGammaRules(hdf, index, &state)
 	state.SetLF(newFnts)
 
-	newMC := state.GetMC().Copy()
-	newMC = newMC.Union(newMetas)
-
-	state.SetMC(newMC)
+	state.AddMC(newMetas)
 
 	if Glob.IsDestructive() {
 		state.SetN(state.GetN() - 1)

@@ -481,13 +481,11 @@ func ApplyDeltaRules(fnt Core.FormAndTerms, state *State) Core.FormAndTermsList 
 		setStateRules(state, "DELTA", "EXISTS")
 	}
 
-	newMetas := state.GetMM().Copy()
-	newMetas = newMetas.Union(state.GetMC())
-	metasAsTerms := Lib.ListMap(newMetas.Elements(), Glob.To[AST.Term])
-
-	f := Core.Skolemize(fnt.GetForm(), newMetas)
+	// The branch's metas as they now read, so a substituted one gives its value.
+	branch := state.branchTerms()
+	f := Core.Skolemize(fnt.GetForm(), branch)
 	return Core.MakeSingleElementFormAndTermList(
-		Core.MakeFormAndTerm(f, metasAsTerms),
+		Core.MakeFormAndTerm(f, branch),
 	)
 }
 

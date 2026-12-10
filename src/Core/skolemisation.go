@@ -86,7 +86,7 @@ func SetSelectedSkolemization(sko Sko.Skolemization) {
  * Skolemizes the formula f once (e.g., if f is ∃(x,y,z). δ, only x will be
  * treated).
  */
-func Skolemize(form AST.Form, branchMetas Lib.Set[AST.Meta]) AST.Form {
+func Skolemize(form AST.Form, branch Lib.List[AST.Term]) AST.Form {
 	switch nf := form.(type) {
 	case AST.Not:
 		switch f := nf.GetForm().(type) {
@@ -96,7 +96,7 @@ func Skolemize(form AST.Form, branchMetas Lib.Set[AST.Meta]) AST.Form {
 				f.GetForm(),
 				f.GetVarList().At(0),
 				f.GetVarList(),
-				branchMetas,
+				branch,
 				isNegAll,
 			)
 		default:
@@ -108,7 +108,7 @@ func Skolemize(form AST.Form, branchMetas Lib.Set[AST.Meta]) AST.Form {
 			nf.GetForm(),
 			nf.GetVarList().At(0),
 			nf.GetVarList(),
-			branchMetas,
+			branch,
 			isExists,
 		)
 	default:
@@ -122,7 +122,7 @@ func realSkolemize(
 	initialForm, deltaForm AST.Form,
 	x AST.TypedVar,
 	allVars Lib.List[AST.TypedVar],
-	metas Lib.Set[AST.Meta],
+	branch Lib.List[AST.Term],
 	typ int,
 ) AST.Form {
 	var res AST.Form
@@ -137,7 +137,7 @@ func realSkolemize(
 			initialForm,
 			deltaForm,
 			x,
-			metas,
+			branch,
 		)
 	}
 

@@ -42,6 +42,7 @@ import (
 
 	"github.com/GoelandProver/Goeland/AST"
 	"github.com/GoelandProver/Goeland/Core"
+	"github.com/GoelandProver/Goeland/Core/Sko"
 	"github.com/GoelandProver/Goeland/Lib"
 	typing "github.com/GoelandProver/Goeland/Typing"
 	"github.com/GoelandProver/Goeland/Unif"
@@ -64,7 +65,7 @@ func TestSimpleExistSkolemization(t *testing.T) {
 	// exists x. P(x) ==> x should be a new constant expression
 	x := AST.MakerTypedVar("x", AST.TIndividual())
 	form := Core.MakeFormAndTerm(AST.MakerEx(Lib.MkListV(x), AST.MakerPred(AST.MakerId("P"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar()))), Lib.NewList[AST.Term]())
-	f := Core.Skolemize(form.GetForm(), Lib.EmptySet[AST.Meta]())
+	f := Core.Skolemize(form.GetForm(), Lib.NewList[AST.Term]())
 
 	if pred, ok := f.(AST.Pred); ok {
 		if pred.GetArgs().Len() > 1 {
@@ -88,7 +89,7 @@ func TestSimpleNotForallSkolemization(t *testing.T) {
 	// not(forall x. P(x)) ==> x should be a new constant expression
 	x := AST.MakerTypedVar("x", AST.TIndividual())
 	form := Core.MakeFormAndTerm(AST.MakerNot(AST.MakerAll(Lib.MkListV(x), AST.MakerPred(AST.MakerId("P"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar())))), Lib.NewList[AST.Term]())
-	f := Core.Skolemize(form.GetForm(), Lib.EmptySet[AST.Meta]())
+	f := Core.Skolemize(form.GetForm(), Lib.NewList[AST.Term]())
 
 	if neg, ok := f.(AST.Not); ok {
 		if pred, ok := neg.GetForm().(AST.Pred); ok {
@@ -185,7 +186,7 @@ func TestSimpleTypedExistSkolemization(t *testing.T) {
 	// exists x. P(x) ==> x should be a new constant expression
 	x := AST.MakerTypedVar("x", tInt)
 	form := Core.MakeFormAndTerm(AST.MakerEx(Lib.MkListV(x), AST.MakerPred(AST.MakerId("P"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar()))), Lib.NewList[AST.Term]())
-	f := Core.Skolemize(form.GetForm(), Lib.EmptySet[AST.Meta]())
+	f := Core.Skolemize(form.GetForm(), Lib.NewList[AST.Term]())
 
 	if pred, ok := f.(AST.Pred); ok {
 		if pred.GetArgs().Len() != 1 {
@@ -210,7 +211,7 @@ func TestSimpleTypedNotForallSkolemization(t *testing.T) {
 	// not(forall x. P(x)) ==> x should be a new constant expression
 	x := AST.MakerTypedVar("x", tInt)
 	form := Core.MakeFormAndTerm(AST.MakerNot(AST.MakerAll(Lib.MkListV(x), AST.MakerPred(AST.MakerId("P"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar())))), Lib.NewList[AST.Term]())
-	f := Core.Skolemize(form.GetForm(), Lib.EmptySet[AST.Meta]())
+	f := Core.Skolemize(form.GetForm(), Lib.NewList[AST.Term]())
 
 	if neg, ok := f.(AST.Not); ok {
 		if pred, ok := neg.GetForm().(AST.Pred); ok {
@@ -316,7 +317,7 @@ func TestSyntaxicTransformationOnFormula(t *testing.T) {
 	// Skolemize y & Instantiate z
 	f2_inst, metas_2 := Core.Instantiate(Core.MakeFormAndTerm(form.GetForm().(AST.All).GetForm().(AST.Imp).GetF2(), Lib.NewList[AST.Term]()), 0)
 	metas = metas.Union(metas_2)
-	f2_sko := Core.Skolemize(f2_inst.GetForm(), metas_2)
+	f2_sko := Core.Skolemize(f2_inst.GetForm(), Lib.ListMap(metas_2.Elements(), func(m AST.Meta) AST.Term { return m }))
 
 	if metas.Cardinal() != 2 {
 		t.Errorf("Wrong amount of metas have been created")
@@ -353,7 +354,7 @@ func TestSyntaxicTransformationOnTypedFormula(t *testing.T) {
 	// Skolemize y & Instantiate z
 	f2_inst, metas_2 := Core.Instantiate(Core.MakeFormAndTerm(form.GetForm().(AST.All).GetForm().(AST.Imp).GetF2(), Lib.NewList[AST.Term]()), 0)
 	metas = metas.Union(metas_2)
-	f2_sko := Core.Skolemize(f2_inst.GetForm(), metas_2)
+	f2_sko := Core.Skolemize(f2_inst.GetForm(), Lib.ListMap(metas_2.Elements(), func(m AST.Meta) AST.Term { return m }))
 
 	if metas.Cardinal() != 2 {
 		t.Errorf("Wrong amount of metas have been created")
@@ -437,4 +438,57 @@ func TestTheLastSubstitutionFreeOfAncestorsIsChosen(t *testing.T) {
 			t.Fatalf("run %d: %d substitutions kept for backtracking, want 1", run, len(rest))
 		}
 	}
+}
+
+// X |-> a and Y |-> a on the branch give the Skolem symbol two arguments a, which read X and Y as built.
+func skolemizeAfterSubstitution(t *testing.T, sko Sko.Skolemization, mkDelta func(x, y AST.Meta) AST.Form) AST.Form {
+	AST.Init()
+	InitDebugger()
+	Core.InitDebugger()
+	Unif.InitDebugger()
+	Core.SetSelectedSkolemization(sko)
+	i := AST.TIndividual()
+	x, y := AST.MakerMeta("X", 1, i), AST.MakerMeta("Y", 2, i)
+	a := AST.MakerConst(AST.MakerId("a"))
+	delta := mkDelta(x, y)
+	subst := Lib.MkListV(
+		Unif.MkMixedFromSubst(Unif.MakeSubstitution(x, a)),
+		Unif.MkMixedFromSubst(Unif.MakeSubstitution(y, a)),
+	)
+
+	st := MakeState(1, Unif.NewNode(), Unif.NewNode(), delta)
+	st.AddMC(Lib.EmptySet[AST.Meta]().Add(x).Add(y))
+	if err := ApplySubstitution(&st, Core.MakeSubstAndForm(subst, Lib.NewList[AST.Form]())); err != nil {
+		t.Fatal(err)
+	}
+	current := Core.ApplySubstitutionsOnFormula(subst, delta)
+	res := ApplyDeltaRules(Core.MakeFormAndTerm(current, Lib.NewList[AST.Term]()), &st)
+	return res[0].GetForm()
+}
+
+func checkSkolemArguments(t *testing.T, f AST.Form) {
+	a := AST.MakerConst(AST.MakerId("a"))
+	sk := f.(AST.Pred).GetArgs().At(0).(AST.Fun)
+	if sk.GetArgs().Len() != 2 || !sk.GetArgs().At(0).Equals(a) || !sk.GetArgs().At(1).Equals(a) {
+		t.Fatalf("the symbol should read sk(a, a), got %s", sk.ToString())
+	}
+	built := AST.DeepOrigin(sk).(AST.Fun)
+	names := built.GetArgs().At(0).(AST.Meta).GetName() + built.GetArgs().At(1).(AST.Meta).GetName()
+	if names != "XY" && names != "YX" {
+		t.Fatalf("the symbol should read X and Y as built, got %s", built.ToString())
+	}
+}
+
+func TestOuterSkolemArgumentsAreTheCurrentValues(t *testing.T) {
+	checkSkolemArguments(t, skolemizeAfterSubstitution(t, Sko.MkOuterSkolemization(), func(x, y AST.Meta) AST.Form {
+		z := AST.MakerTypedVar("z", AST.TIndividual())
+		return AST.MakerEx(Lib.MkListV(z), AST.MakerPred(AST.MakerId("p"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](z.ToBoundVar())))
+	}))
+}
+
+func TestInnerSkolemArgumentsAreTheCurrentValues(t *testing.T) {
+	checkSkolemArguments(t, skolemizeAfterSubstitution(t, Sko.MkInnerSkolemization(), func(x, y AST.Meta) AST.Form {
+		z := AST.MakerTypedVar("z", AST.TIndividual())
+		return AST.MakerEx(Lib.MkListV(z), AST.MakerPred(AST.MakerId("p"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](z.ToBoundVar(), x, y)))
+	}))
 }

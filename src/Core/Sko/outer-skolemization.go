@@ -62,18 +62,16 @@ func MkOuterSkolemization() OuterSkolemization {
 func (sko OuterSkolemization) Skolemize(
 	_, form AST.Form,
 	x AST.TypedVar,
-	fvs Lib.Set[AST.Meta],
+	branch Lib.List[AST.Term],
 ) (Skolemization, AST.Form) {
 	sko.mu.Lock()
 	symbol := genFreshSymbol(sko.existingSymbols, x)
 	sko.mu.Unlock()
 
-	metas := fvs.Elements()
-
 	skolemFunc := AST.MakerFun(
 		symbol,
 		Lib.NewList[AST.Ty](),
-		Lib.ListMap(metas, Glob.To[AST.Term]),
+		branch,
 	)
 
 	skolemizedForm, _ := form.ReplaceTermByTerm(

@@ -173,9 +173,7 @@ func (nds *nonDestructiveSearch) instantiate(fatherId uint64, state *State, c Co
 	// Apply gamma rule
 	newLf, newMetas := ApplyGammaRules(reslf, index, state)
 	state.SetLF(newLf)
-	newMC := state.GetMC().Copy()
-	newMC = newMC.Union(newMetas)
-	state.SetMC(newMC)
+	state.AddMC(newMetas)
 
 	// I got a substitution {(X_0, a)}
 	// Pour tout X, Y, ... Pour tout x : P(x, y, x) -> Impossible d'avoir 2 x différents avec le même nom

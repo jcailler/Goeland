@@ -468,7 +468,7 @@ func (dnf *DeltaNotForall) apply() []RuleList {
 	resultRules := RuleList{}
 	debug(Lib.MkLazy(func() string { return "Applying " + fmt.Sprint(dnf.FullString) }))
 
-	skolemizedForm := Core.Skolemize(dnf.GetForm(), dnf.GetForm().GetMetas())
+	skolemizedForm := Core.Skolemize(dnf.GetForm(), Lib.ListMap(dnf.GetForm().GetMetas().Elements(), Glob.To[AST.Term]))
 	skolemizedFnt := Core.MakeFormAndTerm(skolemizedForm, dnf.GetTerms())
 
 	resultRules = append(
@@ -487,7 +487,7 @@ func (de *DeltaExists) apply() []RuleList {
 	resultRules := RuleList{}
 	debug(Lib.MkLazy(func() string { return "Applying " + fmt.Sprint(de.FullString) }))
 
-	skolemizedForm := Core.Skolemize(de.GetForm(), de.GetForm().GetMetas())
+	skolemizedForm := Core.Skolemize(de.GetForm(), Lib.ListMap(de.GetForm().GetMetas().Elements(), Glob.To[AST.Term]))
 	skolemizedFnt := Core.MakeFormAndTerm(skolemizedForm, de.GetTerms())
 
 	resultRules = append(
