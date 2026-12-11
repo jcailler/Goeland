@@ -65,3 +65,19 @@ func TestDefaultFollowsTheTypeOfTheReplacedTerm(t *testing.T) {
 		t.Fatalf("f(sk) printed %s, sk is of type $i", got)
 	}
 }
+
+// A Skolem term whose arguments equality rewrote, sk(b) for sk(a), still gets the witness of its delta step.
+func TestWitnessIsFoundBySymbol(t *testing.T) {
+	AST.Init()
+	sk := func(arg string) Lib.Option[Lib.Either[AST.Ty, AST.Term]] {
+		tm := AST.MakerFun(AST.MakerId("sk"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](AST.MakerConst(AST.MakerId(arg))))
+		return Lib.MkSome(Lib.MkRight[AST.Ty, AST.Term](tm))
+	}
+	witness := AST.MakerConst(AST.MakerId("w"))
+	e := EmptyEpsilon(Lib.EmptySet[AST.Term](), func(AST.Term) AST.Term { return witness }, func(ty AST.Ty) AST.Ty { return ty }, nil)
+	e.Generate(sk("a"))
+
+	if got := e.Instantiate("T", "I", sk("b")); got != witness.ToString() {
+		t.Fatalf("sk(b) printed %s instead of the witness of sk(a)", got)
+	}
+}
