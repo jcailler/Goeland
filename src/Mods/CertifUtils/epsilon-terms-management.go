@@ -189,7 +189,7 @@ func (e Epsilon) Substitute(dummy_tm AST.Term, form AST.Form) AST.Form {
 
 	for _, tm := range form.GetSubTerms().Elements().GetSlice() {
 		if !(e.ground.Contains(tm)) {
-			switch repl := Lib.AssqOpt(tm, e.tms).(type) {
+			switch repl := e.witnessOf(tm).(type) {
 			case Lib.Some[AST.Term]:
 				form, _ = form.ReplaceTermByTerm(tm, repl.Val)
 			case Lib.None[AST.Term]:
@@ -201,6 +201,19 @@ func (e Epsilon) Substitute(dummy_tm AST.Term, form AST.Form) AST.Form {
 	return form
 }
 
+/* witnessOf gives the witness of a Skolem term by its symbol, which names a single delta step even when equality rewrote the arguments. */
+func (e Epsilon) witnessOf(tm AST.Term) Lib.Option[AST.Term] {
+	f, isFun := tm.(AST.Fun)
+	p, found := e.tms.Find(func(p Lib.Pair[AST.Term, AST.Term]) bool {
+		g, keyIsFun := p.Fst.(AST.Fun)
+		return isFun && keyIsFun && g.GetID().Equals(f.GetID())
+	}, Lib.Pair[AST.Term, AST.Term]{})
+	if found {
+		return Lib.MkSome(p.Snd)
+	}
+	return Lib.MkNone[AST.Term]()
+}
+
 func (e Epsilon) instantiateTm(def string, tm AST.Term) string {
 	switch t := tm.(type) {
 	case AST.Id, AST.Var:
@@ -210,7 +223,7 @@ func (e Epsilon) instantiateTm(def string, tm AST.Term) string {
 		return t.ToString()
 
 	case AST.Fun:
-		switch v := Lib.AssqOpt(tm, e.tms).(type) {
+		switch v := e.witnessOf(tm).(type) {
 		case Lib.Some[AST.Term]:
 			return v.Val.ToString()
 		case Lib.None[AST.Term]:
