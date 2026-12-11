@@ -151,3 +151,31 @@ func TestNoExactClosingFallsBackOnCompatibleOnes(t *testing.T) {
 		t.Fatalf("the compatible closing X |-> Y should be the one left")
 	}
 }
+
+// X is reachable from Y in what the node sends up, so it stays in the father's keys and the pick X |-> b finds its closing.
+func TestFatherMergeKeepsAMetaThatGoesUp(t *testing.T) {
+	AST.Init()
+	Glob.SetProof(true)
+	defer Glob.SetProof(false)
+
+	x := AST.MakerMeta("X", 1, AST.TIndividual())
+	y := AST.MakerMeta("Y", 2, AST.TIndividual())
+	fx := AST.MakerFun(AST.MakerId("f"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x))
+	mm := Lib.EmptySet[AST.Meta]().Add(y)
+
+	sa := mixed([2]any{y, fx}, [2]any{x, fn("a")})
+	sb := mixed([2]any{y, fx}, [2]any{x, fn("b")})
+	node, sibling := Core.MakeUnifier(), Core.MakeUnifier()
+	node.AddSubstitutions(sa, sa)
+	node.AddSubstitutions(sb, sb)
+	empty := Lib.NewList[Unif.MixedSubstitution]()
+	sibling.AddSubstitutions(empty, empty)
+
+	known := mm.Union(Core.GetMetaFromSubst(sa)).Union(Core.GetMetaFromSubst(sb))
+	father := Core.MergeUnifierList([]Core.Unifier{node, sibling}, known)
+	father.KeepClosingsOf(sb, mm)
+
+	if v, ok := bound(t, father.GetUnifier(), x); !ok || !v.Equals(fn("b")) {
+		t.Fatalf("the pick X |-> b is not the unifier sent up")
+	}
+}
