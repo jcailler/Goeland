@@ -101,6 +101,10 @@ func declareTypeConstructors(symbols Lib.List[Lib.Pair[AST.Id, AST.Ty]]) string 
 				declared[name] = true
 				kind := strings.Repeat("Type -> ", arity) + "Type"
 				res += fmt.Sprintf("Parameter %s : %s.\n", AST.MkTyConst(name).ToString(), kind)
+				if arity == 0 {
+					// A vacuous quantifier needs a witness, and TPTP types are non-empty.
+					res += fmt.Sprintf("Parameter %s : %s.\n", inhabitantOf(name), AST.MkTyConst(name).ToString())
+				}
 			}
 		}
 	}

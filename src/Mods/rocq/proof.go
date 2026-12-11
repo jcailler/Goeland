@@ -352,7 +352,7 @@ func gammaStep(
 ) (string, []Lib.List[AST.Form]) {
 	var indices []int
 	indices, hypotheses = introduceList(proof.ResultFormulas().At(0), hypotheses)
-	name := "(" + epsilon.Instantiate("goeland_T", "goeland_I", proof.TermGenerated()) + ")"
+	name := "(" + epsilon.Instantiate("goeland_T", defaultInhabitant(proof.AppliedOn()), proof.TermGenerated()) + ")"
 	resultingString := fmt.Sprintf(format, introName(target), name, introNames(indices))
 	return resultingString, []Lib.List[AST.Form]{hypotheses}
 }
@@ -495,4 +495,27 @@ func getConstantName(x Lib.Either[AST.Ty, AST.Term]) string {
 
 	raise_anomaly("Skolemized term/type is not a functional symbol")
 	return ""
+}
+
+/* defaultInhabitant names the witness of a gamma step whose variable occurs nowhere in the body, an element of the variable's TFF type when it has one. */
+func defaultInhabitant(form AST.Form) string {
+	var vars Lib.List[AST.TypedVar]
+	switch f := form.(type) {
+	case AST.All:
+		vars = f.GetVarList()
+	case AST.Not:
+		if ex, ok := f.GetForm().(AST.Ex); ok {
+			vars = ex.GetVarList()
+		}
+	}
+	if vars.Len() > 0 {
+		if c, ok := vars.At(0).GetTy().(AST.TyConstr); ok && c.Args().Empty() && !strings.HasPrefix(c.Symbol(), "$") {
+			return inhabitantOf(c.Symbol())
+		}
+	}
+	return "goeland_I"
+}
+
+func inhabitantOf(tySymbol string) string {
+	return "goeland_I_" + rocqIdent(tySymbol)
 }
