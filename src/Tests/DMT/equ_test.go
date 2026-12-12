@@ -947,6 +947,34 @@ func TestSameRankOtherType(t *testing.T) {
 	}
 }
 
+// A rule's metavariable only stands for the atom's term, so the rewritten formula reads as the atom was built.
+func TestRewrittenFormulaReadsAsBuilt(t *testing.T) {
+	initDMT()
+	// forall x.P(x) <=> forall y.Q(x, y)
+	equPred := AST.MakerAll(
+		Lib.MkListV[AST.TypedVar](x),
+		AST.MakerEqu(
+			AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar())),
+			AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x.ToBoundVar(), y.ToBoundVar()))),
+		),
+	)
+	if !dmt.RegisterAxiom(equPred) {
+		t.Fatalf("Error: %s hasn't been registered as a rewrite rule.", equPred.ToString())
+	}
+
+	form := AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a))
+	substs, err := dmt.Rewrite(form)
+	if err != nil {
+		t.Fatalf("Error: %s not found in the rewrite tree when it should.", form.ToString())
+	}
+
+	built := AST.DeepOriginForm(substs[0].GetSaf().GetForm().At(0))
+	want := AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a, y.ToBoundVar())))
+	if !built.Equals(want) {
+		t.Fatalf("Error: the rewritten formula reads %s as it was built, want %s.", built.ToString(), want.ToString())
+	}
+}
+
 /**
  * This function tests the error that should be returned if something is not in the rewrite tree
  **/

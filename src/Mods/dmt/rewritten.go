@@ -44,10 +44,11 @@ import (
 	"github.com/GoelandProver/Goeland/Unif"
 )
 
+/* substitute instantiates a rule, whose metavariables only stand for the atom's terms, so each term keeps reading as it was built. */
 func substitute(form AST.Form, subst Unif.Substitutions) AST.Form {
 	for _, s := range subst {
-		old_symbol, new_symbol := s.Get()
-		form = form.ReplaceMetaByTerm(old_symbol, new_symbol)
+		meta, term := s.Get()
+		form = form.ReplaceMetaByTerm(meta, AST.WithOrigin(meta, AST.Origin(term))).ReplaceMetaByTerm(meta, term)
 	}
 	return form
 }
