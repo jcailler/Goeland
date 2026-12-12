@@ -164,12 +164,12 @@ func isRegisterableAsEqu(instanciatedAxiom AST.Form) bool {
 func makeRewriteRuleFromEquivalence(equForm AST.Equ) bool {
 	phi1, phi2 := equForm.GetF1(), equForm.GetF2()
 
-	if areBothAtomics(phi1, phi2) || neitherAreAtomics(phi1, phi2) {
+	if IsHead(phi1) == IsHead(phi2) {
 		return false
 	}
 
 	var f1, f2 AST.Form
-	if isAtomic(phi1) {
+	if IsHead(phi1) {
 		f1, f2 = phi1, phi2
 	} else {
 		f1, f2 = phi2, phi1
@@ -191,8 +191,9 @@ func isAtomic(f AST.Form) bool {
 	return Core.ShowKindOfRule(f) == Core.Atomic
 }
 
-func areBothAtomics(f1, f2 AST.Form) bool {
-	return isAtomic(f1) && isAtomic(f2)
+// A rule's head is an atom other than $true and $false, which may still be its consequent.
+func IsHead(f AST.Form) bool {
+	return isAtomic(f) && !isBotOrTop(AST.RemoveNeg(f))
 }
 
 func neitherAreAtomics(f1, f2 AST.Form) bool {
@@ -232,7 +233,7 @@ func isRegisterableAsImplication(instanciatedAxiom AST.Form) bool {
 	return activatePolarized && Glob.Is[AST.Imp](instanciatedAxiom)
 }
 
-// The rules an implication gave, and whether each of its atomic sides gave one, so it can leave the problem.
+// The rules an implication gave, and whether each of its heads gave one, so it can leave the problem.
 func makeRewriteRuleFromImplication(impForm AST.Imp) (bool, bool) {
 	phi1, phi2 := impForm.GetF1(), impForm.GetF2()
 
@@ -242,7 +243,7 @@ func makeRewriteRuleFromImplication(impForm AST.Imp) (bool, bool) {
 		return false, false
 	}
 
-	left := isAtomic(phi1) && onlyHeadVariables(phi1, phi2)
+	left := IsHead(phi1) && onlyHeadVariables(phi1, phi2)
 	if left {
 		if Glob.Is[AST.Pred](phi1) {
 			addPosRewriteRule(phi1, phi2)
@@ -253,7 +254,7 @@ func makeRewriteRuleFromImplication(impForm AST.Imp) (bool, bool) {
 
 	// This line currently blocks the generation of a rewrite rule if there is
 	// an equality atom on the right-side of the formula.
-	right := isAtomic(phi2) && !isEqualityPred(phi2) && onlyHeadVariables(phi2, phi1)
+	right := IsHead(phi2) && !isEqualityPred(phi2) && onlyHeadVariables(phi2, phi1)
 	if right {
 		if Glob.Is[AST.Pred](phi2) {
 			addNegRewriteRule(phi2, AST.MakerNot(phi1))
@@ -263,7 +264,7 @@ func makeRewriteRuleFromImplication(impForm AST.Imp) (bool, bool) {
 	}
 
 	registered := left || right
-	return registered, registered && left == isAtomic(phi1) && right == isAtomic(phi2)
+	return registered, registered && left == IsHead(phi1) && right == IsHead(phi2)
 }
 
 // End rewrite rule from implicated formula.

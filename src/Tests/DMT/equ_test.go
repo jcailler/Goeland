@@ -824,6 +824,30 @@ func TestMultipleAxiomDefinition2(t *testing.T) {
 	}
 }
 
+// $true and $false are never a rule's head, but may be its consequent.
+func TestTopIsNoHead(t *testing.T) {
+	initDMT()
+	top := AST.MakerTop()
+	pa := AST.MakerPred(P, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](a))
+
+	// $true <=> forall y. Q(y, y)
+	topDef := AST.MakerEqu(top, AST.MakerAll(Lib.MkListV[AST.TypedVar](y), AST.MakerPred(Q, Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](y.ToBoundVar(), y.ToBoundVar()))))
+	if dmt.RegisterAxiom(topDef) {
+		t.Fatalf("Error: %s has been registered as a rewrite rule when it shouldn't.", topDef.ToString())
+	}
+
+	// $true <=> P(a)
+	pDef := AST.MakerEqu(top, pa)
+	if !dmt.RegisterAxiom(pDef) {
+		t.Fatalf("Error: %s hasn't been registered as a rewrite rule.", pDef.ToString())
+	}
+
+	substs, err := dmt.Rewrite(pa)
+	if err != nil || len(substs) != 1 || !Lib.ListMem[AST.Form](top, substs[0].GetSaf().GetForm()) {
+		t.Fatalf("Error: %s has not been rewritten into %s.", pa.ToString(), top.ToString())
+	}
+}
+
 /**
  * This function tests the error that should be returned if something is not in the rewrite tree
  **/
