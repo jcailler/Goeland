@@ -225,32 +225,14 @@ func desko_inner(
 	proof Search.IProof,
 	info proof_info,
 ) {
-	var tm AST.Term
-	switch t := proof.TermGenerated().(type) {
-	case Lib.Some[Lib.Either[AST.Ty, AST.Term]]:
-		switch term := t.Val.(type) {
-		case Lib.Left[AST.Ty, AST.Term]:
-			// Shortcut: Skolemized types do not have to be deskolemized.
-			gen_replay(node, proof, info)
-		case Lib.Right[AST.Ty, AST.Term]:
-			tm = term.Val
-		}
-
-	case Lib.None[Lib.Either[AST.Ty, AST.Term]]:
-		// Shortcut: as it doesn't appear in the proof, we don't care about this step
+	tm, has_term := generated_term(proof.TermGenerated())
+	if !has_term {
+		// Shortcut: a Skolemized type, or a variable that does not appear in the proof, has nothing to deskolemize.
 		gen_replay(node, proof, info)
 		return
 	}
-
-	if tm == nil {
-		raise_anomaly("The IProof gives a wrong TermGenerated result")
-	}
-
-	var sko_symbol AST.Id
-	switch symb := AST.GetSymbol(tm).(type) {
-	case Lib.Some[AST.Id]:
-		sko_symbol = symb.Val
-	case Lib.None[AST.Id]:
+	sko_symbol, is_symbol := term_symbol(proof.TermGenerated())
+	if !is_symbol {
 		raise_anomaly(fmt.Sprintf("The term %s is not a valid Skolem symbol", tm.ToString()))
 	}
 

@@ -404,3 +404,29 @@ func TestADeltaClearsItsTermBeforeIntroducingItAgain(t *testing.T) {
 		}
 	}
 }
+
+// A delta on a type has nothing to deskolemize and is replayed as it is.
+func TestADeltaOnATypeIsReplayed(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+	Glob.SetInnerSko(true)
+	defer Glob.SetInnerSko(false)
+	anomaly := raise_anomaly
+	raise_anomaly = func(msg string) { t.Fatalf("anomaly: %s", msg) }
+	defer func() { raise_anomaly = anomaly }()
+
+	on_type := fake_proof{
+		applied_on: AST.MakerNot(pred("all_types")),
+		rule:       Search.RuleNotAll,
+		results:    Lib.MkListV(Lib.MkListV[AST.Form](AST.MakerNot(pred("r")))),
+		term:       Lib.MkSome(Lib.MkLeft[AST.Ty, AST.Term](AST.MkTyConst("sk_ty"))),
+		children:   Lib.MkListV(closure()),
+	}
+	root := new(GS3Sequent)
+	desko_inner(root, on_type, empty_proof_info())
+
+	want := []Search.TableauxRule{Search.RuleNotAll, Search.RuleClosure}
+	if got := rules_down(root); !slices.Equal(got, want) {
+		t.Errorf("rules %v, want %v", got, want)
+	}
+}
