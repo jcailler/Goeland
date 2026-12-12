@@ -376,6 +376,30 @@ func TestSyntaxicTransformationOnTypedFormula(t *testing.T) {
 	}
 }
 
+// Two children closing with X |-> a and one with X |-> b agree on no substitution, whatever order they answer in.
+func TestChildrenAgreeOnlyOnWhatTheyAllReturn(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+	Core.InitDebugger()
+	Unif.InitDebugger()
+	x := AST.MakerMeta("X", -1, AST.TIndividual())
+	a, b := AST.MakerConst(AST.MakerId("a")), AST.MakerConst(AST.MakerId("b"))
+	father := Communication{make(chan bool), make(chan Result)}
+	children := []Communication{{make(chan bool), make(chan Result)}, {make(chan bool), make(chan Result)}, {make(chan bool), make(chan Result)}}
+	closedChildren := []Result{}
+	go func() {
+		for i, s := range []Core.SubstAndForm{closing(x, b), closing(x, a), closing(x, a)} {
+			children[i].result <- Result{closed: true, need_answer: true, original_node_id: i + 1, proof: []ProofStruct{{Node_id: i + 1}}, subst_list_for_father: []Core.SubstAndForm{s}}
+		}
+	}()
+
+	ds := &destructiveSearch{}
+	status, substs, _, _ := ds.selectChildren(father, &children, Core.MakeEmptySubstAndForm(), []int{1, 2, 3}, &closedChildren)
+	if status == SUBST_FOR_PARENT {
+		t.Fatalf("the father closes under %s, which the child closing with X |-> b does not return", Core.SubstAndFormListToString(substs))
+	}
+}
+
 // A child that closed for good keeps its proof and its unifier in its father's later rounds.
 func TestClosedChildKeepsItsProofInLaterRounds(t *testing.T) {
 	AST.Init()

@@ -806,29 +806,11 @@ func (ds *destructiveSearch) selectChildren(father Communication, children *[]Co
 						// Children sent the same substitution, eventually with new forms
 						new_current_subst = current_subst.AddFormulas(res.subst_list_for_father[0].GetForm())
 					} else {
-						// Reset at each step
-						common_substs = []Core.SubstAndForm{}
-
-						// Check if there is common substitutions
-						for _, current_subst_from_children := range res.subst_list_for_father {
-							for i := range result_subst {
-								if Lib.ListEquals(
-									current_subst_from_children.GetSubst(),
-									result_subst[i].GetSubst(),
-								) {
-									debug(
-										Lib.MkLazy(func() string {
-											return fmt.Sprintf(
-												"Subst in common found : %s !",
-												Lib.ListToString(
-													current_subst_from_children.GetSubst(),
-													", ", "[]"),
-											)
-										}),
-									)
-									common_substs = append(common_substs, result_subst[i].AddFormulas(current_subst_from_children.GetForm()))
-								}
-							}
+						// The common substitutions are those every child returning some agrees on.
+						if cpt_children_returning_subst == 0 {
+							common_substs = Core.CopySubstAndFormList(res.subst_list_for_father)
+						} else {
+							common_substs = agreedSubsts(common_substs, res.subst_list_for_father)
 						}
 
 						// Add new subst to result subst
@@ -972,6 +954,19 @@ func (ds *destructiveSearch) selectChildren(father Communication, children *[]Co
 	result_subst = Core.RemoveEmptySubstFromSubstAndFormList(result_subst)
 
 	return result_int, result_subst, proof_tab, unifiers
+}
+
+/* agreedSubsts keeps the substitutions of agreed that a child also returns, with that child's formulas. */
+func agreedSubsts(agreed, returned []Core.SubstAndForm) []Core.SubstAndForm {
+	res := []Core.SubstAndForm{}
+	for _, s := range agreed {
+		for _, r := range returned {
+			if Lib.ListEquals(s.GetSubst(), r.GetSubst()) {
+				res = append(res, s.AddFormulas(r.GetForm()))
+			}
+		}
+	}
+	return res
 }
 
 func (ds *destructiveSearch) DoEndManageBeta(fatherId uint64, state State, c Communication, channels []Communication, currentNodeId int, originalNodeId int, childIds []int, metaToReintroduce []int) {
