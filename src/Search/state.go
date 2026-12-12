@@ -246,6 +246,11 @@ func (st *State) SetCurrentProofIdDMT(i int) {
 		st.current_proof.SetIdDMT(i)
 	}
 }
+func (st *State) SetCurrentProofSkolemTerm(t AST.Term) {
+	if Glob.GetProof() {
+		st.current_proof.Skolem_term = t
+	}
+}
 func (st *State) SetCurrentProofResultFormulas(fll []IntFormAndTermsList) {
 	if Glob.GetProof() {
 		new_fll := []IntFormAndTermsList{}

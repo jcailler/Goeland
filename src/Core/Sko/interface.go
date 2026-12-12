@@ -54,7 +54,7 @@ type Skolemization interface {
 		AST.Form,
 		AST.TypedVar,
 		Lib.List[AST.Term],
-	) (Skolemization, AST.Form)
+	) (Skolemization, AST.Form, AST.Term)
 
 	GetGeneratedSymbol() Lib.Set[AST.Id]
 }

@@ -483,7 +483,8 @@ func ApplyDeltaRules(fnt Core.FormAndTerms, state *State) Core.FormAndTermsList 
 
 	// The branch's metas as they now read, so a substituted one gives its value.
 	branch := state.branchTerms()
-	f := Core.Skolemize(fnt.GetForm(), branch)
+	f, skolem := Core.SkolemizeWithTerm(fnt.GetForm(), branch)
+	state.SetCurrentProofSkolemTerm(skolem)
 	return Core.MakeSingleElementFormAndTermList(
 		Core.MakeFormAndTerm(f, branch),
 	)

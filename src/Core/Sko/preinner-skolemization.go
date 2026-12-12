@@ -66,7 +66,7 @@ func (sko PreInnerSkolemization) Skolemize(
 	delta, form AST.Form,
 	x AST.TypedVar,
 	branch Lib.List[AST.Term],
-) (Skolemization, AST.Form) {
+) (Skolemization, AST.Form, AST.Term) {
 	realDelta := alphaConvert(delta, 0, make(map[int]AST.Var))
 
 	var symbol AST.Id
@@ -96,7 +96,7 @@ func (sko PreInnerSkolemization) Skolemize(
 		Glob.To[AST.Term](skolemFunc),
 	)
 
-	return sko, skolemizedForm
+	return sko, skolemizedForm, skolemFunc
 }
 
 func fresh(k int) string {

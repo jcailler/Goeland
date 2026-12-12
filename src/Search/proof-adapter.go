@@ -185,6 +185,12 @@ func (proof TableauxProof) TermGenerated() Lib.Option[Lib.Either[AST.Ty, AST.Ter
 
 	occurrence_opt := getOneOccurrence(source_form, replaced_variable)
 
+	// TableauxRocq needs the Skolem term of a delta rule whose variable occurs nowhere, a step the outputs through desko skip.
+	if _, none := occurrence_opt.(Lib.None[Lib.List[Lib.Int]]); none && Glob.IsTableauxRocqOutput() &&
+		proof[0].Skolem_term != nil && KindOfRule(proof.RuleApplied()) == KindDelta {
+		return Lib.MkSome(Lib.MkRight[AST.Ty, AST.Term](AST.DeepOrigin(proof[0].Skolem_term)))
+	}
+
 	return Lib.OptBind(
 		occurrence_opt,
 		func(occurrence Lib.List[Lib.Int]) Lib.Option[Lib.Either[AST.Ty, AST.Term]] {

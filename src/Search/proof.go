@@ -63,6 +63,8 @@ type ProofStruct struct {
 	Rule_name       string
 	Result_formulas []IntFormAndTermsList
 	Children        []TableauxProof
+	// The Skolem term a delta rule built, which no result shows when its variable occurs nowhere.
+	Skolem_term AST.Term
 }
 
 type JsonProofStruct struct {
@@ -170,6 +172,7 @@ func (p ProofStruct) Copy() ProofStruct {
 		p.GetRuleName(),
 		p.GetResultFormulas(),
 		copyProofStructChildren(p.Children),
+		p.Skolem_term,
 	}
 }
 
@@ -259,7 +262,7 @@ func (p *ProofStruct) SetResultFormulasProof(fl []IntFormAndTermsList) {
 func MakeEmptyProofStruct() ProofStruct {
 	return ProofStruct{
 		Core.MakeFormAndTerm(AST.MakerBot(), Lib.NewList[AST.Term]()),
-		-1, -1, "", "", []IntFormAndTermsList{}, []TableauxProof{},
+		-1, -1, "", "", []IntFormAndTermsList{}, []TableauxProof{}, nil,
 	}
 }
 
@@ -270,7 +273,7 @@ func MakeProofStruct(
 	Result_formulas []IntFormAndTermsList,
 	children []TableauxProof,
 ) ProofStruct {
-	return ProofStruct{formula, formula_use, id, rule, rule_name, Result_formulas, children}
+	return ProofStruct{formula, formula_use, id, rule, rule_name, Result_formulas, children, nil}
 }
 
 /* tostring */

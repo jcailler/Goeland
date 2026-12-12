@@ -87,6 +87,12 @@ func SetSelectedSkolemization(sko Sko.Skolemization) {
  * treated).
  */
 func Skolemize(form AST.Form, branch Lib.List[AST.Term]) AST.Form {
+	res, _ := SkolemizeWithTerm(form, branch)
+	return res
+}
+
+/* SkolemizeWithTerm is Skolemize that also gives the Skolem term, which a vacuous quantifier leaves out of the formula. */
+func SkolemizeWithTerm(form AST.Form, branch Lib.List[AST.Term]) (AST.Form, AST.Term) {
 	switch nf := form.(type) {
 	case AST.Not:
 		switch f := nf.GetForm().(type) {
@@ -115,7 +121,7 @@ func Skolemize(form AST.Form, branch Lib.List[AST.Term]) AST.Form {
 		Glob.Anomaly("Skolemization", "on illegal form")
 	}
 
-	return form
+	return form, nil
 }
 
 func realSkolemize(
@@ -124,8 +130,9 @@ func realSkolemize(
 	allVars Lib.List[AST.TypedVar],
 	branch Lib.List[AST.Term],
 	typ int,
-) AST.Form {
+) (AST.Form, AST.Term) {
 	var res AST.Form
+	var skolem AST.Term
 
 	if AST.IsTType(x.GetTy()) {
 		id := AST.MakerId("skoTy")
@@ -133,7 +140,7 @@ func realSkolemize(
 		res = deltaForm.SubstTy(x.ToTyBoundVar(), AST.MkTyConst(id.ToString()))
 	} else {
 		// The strategies keep their state behind shared pointers, so writing the global back would only race.
-		_, res = selectedSkolemization.Skolemize(
+		_, res, skolem = selectedSkolemization.Skolemize(
 			initialForm,
 			deltaForm,
 			x,
@@ -154,7 +161,7 @@ func realSkolemize(
 	default:
 		Glob.Anomaly("Skolemization", "impossible reconstruction case")
 	}
-	return res
+	return res, skolem
 }
 
 

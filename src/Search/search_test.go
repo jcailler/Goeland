@@ -43,6 +43,7 @@ import (
 	"github.com/GoelandProver/Goeland/AST"
 	"github.com/GoelandProver/Goeland/Core"
 	"github.com/GoelandProver/Goeland/Core/Sko"
+	"github.com/GoelandProver/Goeland/Glob"
 	"github.com/GoelandProver/Goeland/Lib"
 	typing "github.com/GoelandProver/Goeland/Typing"
 	"github.com/GoelandProver/Goeland/Unif"
@@ -536,4 +537,33 @@ func TestInnerSkolemArgumentsAreTheCurrentValues(t *testing.T) {
 		z := AST.MakerTypedVar("z", AST.TIndividual())
 		return AST.MakerEx(Lib.MkListV(z), AST.MakerPred(AST.MakerId("p"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](z.ToBoundVar(), x, y)))
 	}))
+}
+
+// A delta rule whose variable occurs nowhere keeps the Skolem term it built, sk(X, Y) in outer, for TableauxRocq.
+func TestVacuousDeltaKeepsItsSkolemTerm(t *testing.T) {
+	Glob.SetProof(true)
+	defer Glob.SetProof(false)
+	Glob.OutputTR()
+	InitDebugger()
+	Core.InitDebugger()
+	Unif.InitDebugger()
+	Core.SetSelectedSkolemization(Sko.MkOuterSkolemization())
+	i := AST.TIndividual()
+	x, y := AST.MakerMeta("X", 1, i), AST.MakerMeta("Y", 2, i)
+	z := AST.MakerTypedVar("z", i)
+	delta := Core.MakeFormAndTerm(AST.MakerEx(Lib.MkListV(z), AST.MakerPred(AST.MakerId("p"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](x))), Lib.NewList[AST.Term]())
+
+	st := MakeState(1, Unif.NewNode(), Unif.NewNode(), delta.GetForm())
+	st.AddMC(Lib.EmptySet[AST.Meta]().Add(x).Add(y))
+	res := ApplyDeltaRules(delta, &st)
+	st.SetCurrentProofFormula(delta)
+	st.SetCurrentProofResultFormulas([]IntFormAndTermsList{MakeIntFormAndTermsList(1, res)})
+
+	tm, ok := TableauxProof{st.GetCurrentProof()}.TermGenerated().(Lib.Some[Lib.Either[AST.Ty, AST.Term]])
+	if !ok {
+		t.Fatalf("the vacuous delta rule gives no Skolem term")
+	}
+	if sk, isFun := tm.Val.(Lib.Right[AST.Ty, AST.Term]).Val.(AST.Fun); !isFun || sk.GetArgs().Len() != 2 {
+		t.Fatalf("the Skolem term should read sk(X, Y), got %s", tm.Val.(Lib.Right[AST.Ty, AST.Term]).Val.ToString())
+	}
 }

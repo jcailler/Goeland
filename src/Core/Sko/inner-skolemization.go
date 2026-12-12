@@ -62,7 +62,7 @@ func (sko InnerSkolemization) Skolemize(
 	_, form AST.Form,
 	x AST.TypedVar,
 	branch Lib.List[AST.Term],
-) (Skolemization, AST.Form) {
+) (Skolemization, AST.Form, AST.Term) {
 	sko.mu.Lock()
 	symbol := genFreshSymbol(sko.existingSymbols, x)
 	sko.mu.Unlock()
@@ -81,7 +81,7 @@ func (sko InnerSkolemization) Skolemize(
 		Glob.To[AST.Term](skolemFunc),
 	)
 
-	return sko, skolemizedForm
+	return sko, skolemizedForm, skolemFunc
 }
 
 func (sko InnerSkolemization) GetGeneratedSymbol() Lib.Set[AST.Id] {
