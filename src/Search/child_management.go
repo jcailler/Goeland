@@ -342,7 +342,8 @@ func updateProof(args wcdArgs, proofChildren []TableauxProof) State {
 		proofList := args.st.GetProof()
 		if args.overwrite {
 			// TODO: check if it gets properly rewritten when a backtrack on it is done.
-			if proofList[len(proofList)-1].Rule == "Rewrite" && (proofChildren[0][0].Rule != "Rewrite" || proofChildren[0][0].Node_id != proofList[len(proofList)-1].Node_id) {
+			// A restart goes on from the state a rewriting left, so the rewriting stays, even when the restart rewrites another atom.
+			if proofList[len(proofList)-1].Rule == "Rewrite" {
 				proofList[len(proofList)-1].Children = []TableauxProof{}
 				proofList = append(proofList, proofChildren[0]...)
 			} else {

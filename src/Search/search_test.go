@@ -604,6 +604,23 @@ func TestVacuousDeltaKeepsItsSkolemTerm(t *testing.T) {
 	}
 }
 
+// Node 77 rewrote an atom, then restarted and rewrote another: the branch still holds the first result, so the proof keeps both rewritings.
+func TestRestartKeepsTheRewritingBefore(t *testing.T) {
+	Glob.SetProof(true)
+	defer Glob.SetProof(false)
+	step := func(id int, rule string) ProofStruct {
+		p := MakeEmptyProofStruct()
+		p.Node_id, p.Rule = id, rule
+		return p
+	}
+	st := State{}
+	st.SetProof(TableauxProof{step(77, "Rewrite")})
+	proof := updateProof(wcdArgs{st: st, nodeId: 77, overwrite: true}, []TableauxProof{{step(77, "Rewrite"), step(85, "BETA")}}).GetProof()
+	if len(proof) != 3 || proof[0].Rule != "Rewrite" || proof[1].Rule != "Rewrite" {
+		t.Fatalf("both rewritings of node 77 should stay, got %d steps", len(proof))
+	}
+}
+
 // Node 76 ran twice, each attempt opening with a step of its own id, so a third attempt replaces the second from index 3 on.
 func TestRestartCutsAtTheLatestAttempt(t *testing.T) {
 	step := func(id int) ProofStruct {
