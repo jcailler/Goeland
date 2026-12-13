@@ -69,6 +69,7 @@ type BasicSearchAlgorithm interface {
 
 type destructiveSearch struct {
 	doCorrectApplyRules func(uint64, State, Communication, Core.FormAndTermsList, int, int, []int)
+	deepening           bool // A failed search starts again with a higher reintroduction limit.
 }
 
 func NewDestructiveSearch() BasicSearchAlgorithm {
@@ -84,8 +85,9 @@ func (ds *destructiveSearch) Search(formula AST.Form, bound int) bool {
 	res := false
 	Glob.SetNbStep(1)
 	limit := bound
+	ds.deepening = bound > 0 && !Glob.IsOneStep()
 
-	for ok := true; ok; ok = (!res && bound > 0 && !Glob.IsOneStep()) {
+	for ok := true; ok; ok = (!res && ds.deepening) {
 		res, limit = ds.doOneStep(limit, formula)
 	}
 
@@ -1255,6 +1257,10 @@ func (ds *destructiveSearch) applyRules(fatherId uint64, state State, c Communic
 		ds.manageReintroductionRules(fatherId, state, c, originalNodeId, metaToReintroduce, atomicDMT, currentNodeId, true)
 
 	default:
+		// A search that will not start again deeper gives a saturated branch the superposition its reintroduction would have run.
+		if !ds.deepening && Glob.IsEqReasoning() && TryEqualityAtReintroduction(state, atomicDMT, fatherId, c, currentNodeId, originalNodeId) {
+			return
+		}
 		WriteExchanges(fatherId, state, nil, Core.MakeEmptySubstAndForm(), "ApplyRules - SAT")
 		state.SetCurrentProofRule("Sat")
 		state.SetProof(append(state.GetProof(), state.GetCurrentProof()))
