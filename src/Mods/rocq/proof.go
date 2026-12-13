@@ -402,8 +402,13 @@ func rewriteStep(
 		return resultingString, []Lib.List[AST.Form]{hypotheses}
 	}
 
-	resultingString := fmt.Sprintf("rewrite %s%s in %s.", direction, introName(actualIndex), introName(target))
-	hypotheses.Upd(target, replacementForm)
+	// The rewritten hypothesis stays, as the formula of any other rule does, so that a later weakening finds it.
+	var rewritten int
+	rewritten, hypotheses = introduce(replacementForm, hypotheses)
+	resultingString := fmt.Sprintf(
+		"pose proof %s as %s. rewrite %s%s in %s.",
+		introName(target), introName(rewritten), direction, introName(actualIndex), introName(rewritten),
+	)
 	return resultingString, []Lib.List[AST.Form]{hypotheses}
 }
 

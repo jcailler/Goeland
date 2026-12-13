@@ -57,6 +57,22 @@ func (w weakening) TermGenerated() Lib.Option[Lib.Either[AST.Ty, AST.Term]] {
 }
 func (w weakening) ToString() string { return "" }
 
+// Rewriting p(a) with ! [x] : (p(x) <=> q(x)) keeps p(a), which desko may weaken afterwards, and gives q(a) a hypothesis of its own.
+func TestARewritingKeepsTheRewrittenAtom(t *testing.T) {
+	AST.Init()
+	pred := func(name string, arg AST.Term) AST.Form {
+		return AST.MakerPred(AST.MakerId(name), Lib.NewList[AST.Ty](), Lib.MkListV(arg))
+	}
+	x := AST.MakerTypedVar("x", AST.TIndividual())
+	a := AST.MakerConst(AST.MakerId("a"))
+	rule := AST.MakerAll(Lib.MkListV(x), AST.MakerEqu(pred("p", x.ToBoundVar()), pred("q", x.ToBoundVar())))
+
+	_, children := rewriteStep(Lib.MkSome[AST.Form](rule), Lib.MkListV[AST.Form](rule, pred("p", a)), 1, pred("q", a))
+	if hyps := children[0]; hyps.Len() != 3 || !hyps.At(1).Equals(pred("p", a)) || !hyps.At(2).Equals(pred("q", a)) {
+		t.Fatalf("expected p(a) kept and q(a) after it, got %s", Lib.ListToString(children[0], ", ", ""))
+	}
+}
+
 // The weakening of a Skolem term clears it, and the printer forgets it.
 func TestTheWeakeningOfASkolemTermForgetsIt(t *testing.T) {
 	AST.Init()
