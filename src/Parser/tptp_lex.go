@@ -100,7 +100,8 @@ func (lexer TPTPLex) checkNext(c rune) bool {
 func (lexer *TPTPLex) filterComments() bool {
 	if lexer.c == '%' { // Comment line
 		lexer.advance()
-		for lexer.pos < len(lexer.s) && lexer.isPrintableChar() {
+		// A comment line runs to the end of the line, tabs and non-ASCII characters included, as the TPTP tools read it.
+		for lexer.pos < len(lexer.s) && lexer.c != '\n' {
 			lexer.advance()
 		}
 		return lexer.pos < len(lexer.s)
@@ -138,14 +139,6 @@ func (lexer *TPTPLex) filterSpaces() bool {
 	}
 
 	return lexer.pos < len(lexer.s)
-}
-
-// <printable_char>       ::: .
-// %----<printable_char> is any printable ASCII character, codes 32 (space) to 126
-// %----(tilde). <printable_char> does not include tabs, newlines, bells, etc. The
-// %----use of . does not not exclude tab, so this is a bit loose.
-func (lexer *TPTPLex) isPrintableChar() bool {
-	return int(lexer.c) >= 32 && int(lexer.c) <= 126
 }
 
 // <not_star_slash>       ::: ([^*]*[*][*]*[^/*])*[^*]*
