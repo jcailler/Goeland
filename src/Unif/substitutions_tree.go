@@ -87,11 +87,14 @@ func computeSubstitutions(subs []SubstPair, metasToSubs Substitutions, form AST.
 		)
 
 		if !currentMeta.Equals(currentValue) {
+			// The tree and the atom can share metavariables, so a binding follows those already made.
+			if !unifyInto(currentMeta, currentValue, &treeSubs) {
+				return Failure()
+			}
 			// Si current_meta a déjà une association dans metas
 			metaGet, index := metasToSubs.Get(currentMeta)
 			if HasSubst(metasToSubs, currentMeta) && (index != -1) && !currentValue.Equals(metaGet) {
 				// On cherche a unifier les deux valeurs
-				treeSubs.Set(currentMeta, currentValue)
 				new_unif := AddUnification(currentValue.Copy(), metaGet.Copy(), treeSubs.Copy())
 				if new_unif.Equals(Failure()) {
 					return Failure()
@@ -99,8 +102,6 @@ func computeSubstitutions(subs []SubstPair, metasToSubs Substitutions, form AST.
 					treeSubs = new_unif
 					metasToSubs.Remove(index) // Remove from meta
 				}
-			} else { // Ne pas ajouter la susbtitution égalité
-				treeSubs.Set(currentMeta, currentValue)
 			}
 		}
 	}
