@@ -430,3 +430,48 @@ func TestADeltaOnATypeIsReplayed(t *testing.T) {
 		t.Errorf("rules %v, want %v", got, want)
 	}
 }
+
+// A rule two of whose results are weakened before a delta is replayed once.
+func TestARuleIsReplayedOnce(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+	Glob.SetInnerSko(true)
+	defer Glob.SetInnerSko(false)
+
+	d := cst("d")
+	proof := beta(
+		Lib.MkListV(pred("p", d), pred("s", d)),
+		delta(AST.MakerNot(pred("all_d")), d, AST.MakerNot(pred("r", d)), closure()),
+		closure(),
+	)
+
+	got := applied_down(MakeDeskolemizedProof(proof))
+	want := []string{
+		"BetaEqu p_equ_q", "Weakening p(d)", "Weakening s(d)", "DeltaNotAll ~all_d", "BetaEqu p_equ_q", "Closure $true",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("first branch: %v, want %v", got, want)
+	}
+}
+
+// Two instances of one gamma formula weakened before a delta are both replayed.
+func TestTwoInstancesOfAGammaAreBothReplayed(t *testing.T) {
+	AST.Init()
+	InitDebugger()
+	Glob.SetInnerSko(true)
+	defer Glob.SetInnerSko(false)
+
+	d := cst("d")
+	proof := rule(pred("all_x"), Search.RuleAll, pred("x", d),
+		rule(pred("all_x"), Search.RuleAll, pred("y", d),
+			delta(AST.MakerNot(pred("all_d")), d, AST.MakerNot(pred("r", d)), closure())))
+
+	got := applied_down(MakeDeskolemizedProof(proof))
+	want := []string{
+		"GammaAll all_x", "GammaAll all_x", "Weakening x(d)", "Weakening y(d)", "DeltaNotAll ~all_d",
+		"GammaAll all_x", "GammaAll all_x", "Closure $true",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("branch: %v, want %v", got, want)
+	}
+}

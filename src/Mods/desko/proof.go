@@ -271,7 +271,7 @@ func desko_inner(
 		introduced := info.form_introduction[i]
 		if form.GetSymbols().Contains(sko_symbol) {
 			comes_from := introduced.proof.AppliedOn()
-			if Lib.ListMem(comes_from, info.above) {
+			if Lib.ListMem(comes_from, info.above) && !to_replay.Any(func(n proof_node) bool { return same_results(n, introduced) }) {
 				to_replay.Append(introduced)
 			}
 			node = gen_weaken(node, Lib.MkNone[Lib.Either[AST.Ty, AST.Term]](), form)
@@ -332,6 +332,11 @@ func desko_inner(
 	}
 
 	deskolemize_proof(node, proof.Children().At(0), info)
+}
+
+/* same_results tells two introductions whose replays give back the same formulas, so that one replay is enough. */
+func same_results(n, m proof_node) bool {
+	return Lib.ListEquals(n.proof.ResultFormulas().At(n.child), m.proof.ResultFormulas().At(m.child))
 }
 
 /* weaken_off_branch is Rule 2 of the deskolemization strategy (Rosain et al., LPAR 2024, Sec. 5): the child a replayed beta does not follow drops the non-exclusive formulas not naturally present on its branch. */
