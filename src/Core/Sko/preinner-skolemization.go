@@ -67,7 +67,13 @@ func (sko PreInnerSkolemization) Skolemize(
 	x AST.TypedVar,
 	branch Lib.List[AST.Term],
 ) (Skolemization, AST.Form, AST.Term) {
-	realDelta := alphaConvert(delta, 0, make(map[int]AST.Var))
+	// A symbol serves the formulas that, as built, are alike up to their variables and metavariables.
+	built := AST.DeepOriginForm(delta)
+	metas := metasInOrder(built)
+	for i, m := range metas.GetSlice() {
+		built = built.ReplaceMetaByTerm(m, AST.MakeMeta(-2-i, 0, fmt.Sprintf("M@%d", i), -1, m.GetTy()))
+	}
+	realDelta := alphaConvert(built, 0, make(map[int]AST.Var))
 
 	var symbol AST.Id
 	sko.mu.Lock()
@@ -82,13 +88,11 @@ func (sko PreInnerSkolemization) Skolemize(
 	}
 	sko.mu.Unlock()
 
-	// The current values of the metavariables the formula was built with.
-	internalMetas := AST.DeepOriginForm(form).GetMetas().Elements()
-
+	// The current values of the metavariables the formula was built with, in the order the symbol was found with.
 	skolemFunc := AST.MakerFun(
 		symbol,
 		Lib.NewList[AST.Ty](),
-		valuesOf(internalMetas, branch),
+		valuesOf(metas, branch),
 	)
 
 	skolemizedForm, _ := form.ReplaceTermByTerm(
@@ -97,6 +101,21 @@ func (sko PreInnerSkolemization) Skolemize(
 	)
 
 	return sko, skolemizedForm, skolemFunc
+}
+
+// metasInOrder gives the metavariables of a formula in the order they first occur.
+func metasInOrder(form AST.Form) Lib.List[AST.Meta] {
+	metas := Lib.NewList[AST.Meta]()
+	for _, sub := range form.GetSubFormulasRecur().GetSlice() {
+		if pred, isPred := sub.(AST.Pred); isPred {
+			for _, m := range pred.GetMetaList().GetSlice() {
+				if !Lib.ListMem(m, metas) {
+					metas.Append(m)
+				}
+			}
+		}
+	}
+	return metas
 }
 
 func fresh(k int) string {

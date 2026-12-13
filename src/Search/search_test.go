@@ -539,6 +539,42 @@ func TestInnerSkolemArgumentsAreTheCurrentValues(t *testing.T) {
 	}))
 }
 
+// Under pre-inner, ∃z. p(z, X) once X |-> a reads as ∃z. p(z, a) written so, yet a symbol always takes as many arguments.
+func TestPreInnerSymbolKeepsItsArity(t *testing.T) {
+	sko := Sko.MkPreInnerSkolemization()
+	built := skolemizeAfterSubstitution(t, sko, func(x, y AST.Meta) AST.Form {
+		z := AST.MakerTypedVar("z", AST.TIndividual())
+		return AST.MakerEx(Lib.MkListV(z), AST.MakerPred(AST.MakerId("p"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](z.ToBoundVar(), x)))
+	})
+	z := AST.MakerTypedVar("z", AST.TIndividual())
+	a := AST.MakerConst(AST.MakerId("a"))
+	written := Core.Skolemize(AST.MakerEx(Lib.MkListV(z), AST.MakerPred(AST.MakerId("p"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](z.ToBoundVar(), a))), Lib.NewList[AST.Term]())
+	sk1 := built.(AST.Pred).GetArgs().At(0).(AST.Fun)
+	sk2 := written.(AST.Pred).GetArgs().At(0).(AST.Fun)
+	if sk1.GetID().Equals(sk2.GetID()) && sk1.GetArgs().Len() != sk2.GetArgs().Len() {
+		t.Fatalf("one symbol with two arities: %s and %s", sk1.ToString(), sk2.ToString())
+	}
+}
+
+// Under pre-inner, ∃z. p(z, X, Y) and ∃z. p(z, Y, X) share a symbol, whose arguments follow each formula: sk(X, Y) and sk(Y, X).
+func TestPreInnerSymbolArgumentsFollowTheFormula(t *testing.T) {
+	AST.Init()
+	Core.InitDebugger()
+	Core.SetSelectedSkolemization(Sko.MkPreInnerSkolemization())
+	i := AST.TIndividual()
+	x, y := AST.MakerMeta("X", 1, i), AST.MakerMeta("Y", 2, i)
+	skolem := func(first, second AST.Meta) AST.Fun {
+		z := AST.MakerTypedVar("z", i)
+		delta := AST.MakerEx(Lib.MkListV(z), AST.MakerPred(AST.MakerId("p"), Lib.NewList[AST.Ty](), Lib.MkListV[AST.Term](z.ToBoundVar(), first, second)))
+		return Core.Skolemize(delta, Lib.NewList[AST.Term]()).(AST.Pred).GetArgs().At(0).(AST.Fun)
+	}
+	skXY, skYX := skolem(x, y), skolem(y, x)
+	if !skXY.GetID().Equals(skYX.GetID()) ||
+		!Lib.ListEquals(skXY.GetArgs(), Lib.MkListV[AST.Term](x, y)) || !Lib.ListEquals(skYX.GetArgs(), Lib.MkListV[AST.Term](y, x)) {
+		t.Fatalf("expected one symbol applied to X, Y and to Y, X, got %s and %s", skXY.ToString(), skYX.ToString())
+	}
+}
+
 // A delta rule whose variable occurs nowhere keeps the Skolem term it built, sk(X, Y) in outer, for TableauxRocq.
 func TestVacuousDeltaKeepsItsSkolemTerm(t *testing.T) {
 	Glob.SetProof(true)
